@@ -403,6 +403,8 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
     var url by remember(initial?.id) { mutableStateOf(initial?.let { playlistUrl(it) }.orEmpty()) }
     var imagePath by remember(initial?.id) { mutableStateOf(initial?.imagePath.orEmpty()) }
     var error by remember { mutableStateOf("") }
+    var resolving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) runCatching { imagePath = saveCoverImage(context, uri) }.onFailure { error = "Impossible de lire cette image." }
     }
@@ -421,18 +423,24 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             }
         },
-        confirmButton = { TextButton(onClick = {
+        confirmButton = { Button(enabled = !resolving, onClick = {
             val uri = runCatching { Uri.parse(if (url.startsWith("http")) url else "https://$url") }.getOrNull()
             val host = uri?.host.orEmpty()
             val listId = uri?.getQueryParameter("list").orEmpty()
             val videoId = uri?.getQueryParameter("v").orEmpty().takeIf { it.length == 11 }.orEmpty()
-            if (name.isBlank() || listId.length < 10 || host !in setOf("music.youtube.com", "www.youtube.com", "youtube.com", "m.youtube.com")) {
-                error = "Vérifie le nom et le lien de la playlist YouTube Music."
-            } else {
-                onSave(Playlist(id = listId, name = name.trim(), videoId = videoId, imagePath = imagePath,
+            if (listId.length < 10 || host !in setOf("music.youtube.com", "www.youtube.com", "youtube.com", "m.youtube.com")) {
+                error = "Vérifie le lien YouTube Music (playlist ou album)."
+            } else scope.launch {
+                resolving = true
+                val meta = if (name.isBlank() || imagePath.isBlank()) YouTubeMetadata.fetch(context, listId) else null
+                val finalName = name.trim().ifBlank { meta?.first.orEmpty() }
+                val finalImage = imagePath.ifBlank { meta?.second.orEmpty() }
+                resolving = false
+                if (finalName.isBlank()) error = "Nom introuvable automatiquement : saisis-le manuellement."
+                else onSave(Playlist(id = listId, name = finalName, videoId = videoId, imagePath = finalImage,
                     addedAt = initial?.addedAt ?: System.currentTimeMillis(), lastPlayedAt = initial?.lastPlayedAt ?: 0, plays = initial?.plays ?: 0))
             }
-        }) { Text("Enregistrer") } },
+        }) { Text(if (resolving) "Recherche…" else "Enregistrer") } },
         dismissButton = {
             Row {
                 if (initial != null) TextButton(onClick = { onDelete(initial) }) { Text("Supprimer") }
@@ -460,15 +468,31 @@ private fun DestinationEditorDialog(initial: Destination?, onDismiss: () -> Unit
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("Nom") }, singleLine = true)
-                Text("Application de guidage", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf("maps" to "Maps", "waze" to "Waze", "abrp" to "ABRP").forEach { (key, label) ->
-                        FilterChip(selected = app == key, onClick = { app = key }, label = { Text(label) })
+                Text("APPLICATION DE GUIDAGE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                listOf("maps" to "Google Maps", "waze" to "Waze", "abrp" to "ABRP").forEach { (key, label) ->
+                    val selected = app == key
+                    Surface(onClick = { app = key }, shape = RoundedCornerShape(14.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = .72f) else MaterialTheme.colorScheme.surface,
+                        border = androidx.compose.foundation.BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = selected, onClick = { app = key })
+                            Spacer(Modifier.width(8.dp))
+                            Column {
+                                Text(label, fontWeight = FontWeight.SemiBold)
+                                Text(when (key) { "maps" -> "Itinéraire avec Google Maps"; "waze" -> "Navigation avec Waze"; else -> "Planification du trajet ABRP" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     }
                 }
-                OutlinedTextField(address, { address = it }, label = { Text("Adresse ou coordonnées") })
-                OutlinedTextField(abrpLink, { abrpLink = it }, label = { Text("Lien de trajet ABRP") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-                Text("Adresse et lien ABRP sont conservés ensemble, quel que soit le choix Maps / Waze / ABRP.", style = MaterialTheme.typography.bodySmall)
+                if (app == "abrp") {
+                    OutlinedTextField(abrpLink, { abrpLink = it }, label = { Text("Lien de trajet ABRP") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(address, { address = it }, label = { Text("Adresse (facultative, conservée)") }, modifier = Modifier.fillMaxWidth())
+                } else {
+                    OutlinedTextField(address, { address = it }, label = { Text("Adresse ou coordonnées") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(abrpLink, { abrpLink = it }, label = { Text("Lien ABRP (facultatif, conservé)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
+                }
+                Text("Changer d'application ne supprime ni l'adresse ni le lien ABRP.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = { imagePicker.launch("image/*") }) { Text(if (imagePath.isBlank()) "Choisir une image" else "Changer l'image") }
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             }
