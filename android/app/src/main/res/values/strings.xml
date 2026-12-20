@@ -1,3 +1,7 @@
 <resources>
-    <string name="app_name">Deck</string>
+    <string name="app_name">Coccinelle</string>
+    <string name="widget_music_name">Coccinelle – Musique</string>
+    <string name="widget_nav_name">Coccinelle – Navigation</string>
+    <string name="widget_music_description">Accès rapide à tes huit playlists musicales.</string>
+    <string name="widget_nav_description">Accès rapide à tes huit destinations GPS.</string>
 </resources>
