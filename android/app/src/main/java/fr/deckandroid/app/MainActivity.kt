@@ -264,6 +264,7 @@ fun DeckApp() {
         }
     }
 
+    MaterialTheme(colorScheme = darkColorScheme(primary = palette.accent, secondary = palette.accentSecondary, background = palette.backgroundTop, surface = palette.panel, onSurface = palette.text, onSurfaceVariant = palette.muted)) {
     if (showThemePicker) {
         AlertDialog(
             onDismissRequest = { showThemePicker = false },
@@ -292,6 +293,7 @@ fun DeckApp() {
             },
             confirmButton = { TextButton(onClick = { showThemePicker = false }) { Text("Fermer") } }
         )
+    }
     }
 
     assignMusicSlot?.takeIf { it > 0 }?.let { slot ->
