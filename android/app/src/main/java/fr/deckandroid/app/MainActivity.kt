@@ -544,6 +544,7 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
     var url by remember(initial?.id) { mutableStateOf(initial?.takeIf { it.audioType == "youtube" }?.let { playlistUrl(it) }.orEmpty()) }
     var imagePath by remember(initial?.id) { mutableStateOf(initial?.imagePath.orEmpty()) }
     var localAudioPath by remember(initial?.id) { mutableStateOf(initial?.localAudioPath.orEmpty()) }
+    var externalUrl by remember(initial?.id) { mutableStateOf(initial?.externalUrl.orEmpty()) }
     var error by remember { mutableStateOf("") }
     var resolving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -573,7 +574,10 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
                 when (audioType) {
                     "youtube" -> OutlinedTextField(url, { url = it }, label = { Text("Lien YouTube Music") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true)
                     "pocketcasts" -> Text("Ce raccourci ouvrira Pocket Casts. L'accès direct à un podcast précis dépend des liens pris en charge par l'application.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    "audible" -> Text("Ce raccourci ouvrira Audible. La reprise d'un livre précis n'est pas garantie par un lien externe.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    "audible" -> {
+                        Text("Sans lien, Coccinelle ouvrira Audible pour retrouver la lecture en cours. Tu peux aussi coller le lien Audible d'un livre pour ouvrir sa fiche directement.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OutlinedTextField(externalUrl, { externalUrl = it }, label = { Text("Lien du livre Audible (facultatif)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true)
+                    }
                     "local" -> {
                         TextButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }) { Text(if (localAudioPath.isBlank()) "Choisir un fichier audio" else "Remplacer le fichier audio") }
                         Text(localAudioPath.substringAfterLast('/').ifBlank { "Aucun fichier sélectionné" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
@@ -588,9 +592,7 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
             }
         },
         confirmButton = { Button(enabled = !resolving, onClick = {
-            if (name.isBlank()) {
-                error = "Donne un nom à ce raccourci."
-            } else if (audioType == "youtube") {
+            if (audioType == "youtube") {
                 val uri = runCatching { Uri.parse(if (url.startsWith("http")) url else "https://" + url) }.getOrNull()
                 val host = uri?.host.orEmpty()
                 val listId = uri?.getQueryParameter("list").orEmpty()
@@ -599,20 +601,28 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
                     error = "Vérifie le lien YouTube Music (playlist ou album)."
                 } else scope.launch {
                     resolving = true
-                    val meta = if (imagePath.isBlank()) YouTubeMetadata.fetch(context, listId) else null
+                    val meta = if (imagePath.isBlank() || name.isBlank()) YouTubeMetadata.fetch(context, listId) else null
+                    val finalName = name.trim().ifBlank { meta?.first.orEmpty() }
                     val finalImage = imagePath.ifBlank { meta?.second.orEmpty() }
                     resolving = false
-                    onSave(Playlist(id = listId, name = name.trim(), videoId = videoId, imagePath = finalImage,
+                    if (finalName.isBlank()) {
+                        error = "Le titre n'a pas pu être récupéré automatiquement. Saisis un nom pour ce raccourci."
+                    } else onSave(Playlist(id = listId, name = finalName, videoId = videoId, imagePath = finalImage,
                         addedAt = initial?.addedAt ?: System.currentTimeMillis(), lastPlayedAt = initial?.lastPlayedAt ?: 0,
                         plays = initial?.plays ?: 0, audioType = "youtube"))
                 }
+            } else if (name.isBlank()) {
+                error = "Donne un nom à ce raccourci."
             } else if (audioType == "local" && localAudioPath.isBlank()) {
                 error = "Choisis un fichier audio."
+            } else if (audioType == "audible" && externalUrl.isNotBlank() && !isAudibleUrl(externalUrl)) {
+                error = "Colle un lien provenant d'Audible (audible.fr, audible.com, etc.)."
             } else {
                 onSave(Playlist(id = initial?.id ?: UUID.randomUUID().toString(), name = name.trim(),
                     imagePath = imagePath, addedAt = initial?.addedAt ?: System.currentTimeMillis(),
                     lastPlayedAt = initial?.lastPlayedAt ?: 0, plays = initial?.plays ?: 0,
-                    audioType = audioType, localAudioPath = localAudioPath))
+                    audioType = audioType, localAudioPath = localAudioPath,
+                    externalUrl = if (audioType == "audible") externalUrl.trim() else ""))
             }
         }) { Text(if (resolving) "Recherche…" else "Enregistrer") } },
         dismissButton = {
@@ -640,6 +650,16 @@ private fun saveAudioFile(context: Context, uri: Uri): String {
     return target.absolutePath
 }
 
+private fun isAudibleUrl(raw: String): Boolean = runCatching {
+    val uri = Uri.parse(raw)
+    val host = uri.host.orEmpty().lowercase()
+    uri.scheme == "https" && (host == "audible.fr" || host.endsWith(".audible.fr") ||
+        host == "audible.com" || host.endsWith(".audible.com") ||
+        host == "audible.co.uk" || host.endsWith(".audible.co.uk") ||
+        host == "audible.de" || host.endsWith(".audible.de") ||
+        host == "audible.ca" || host.endsWith(".audible.ca"))
+}.getOrDefault(false)
+
 private fun launchAudioShortcut(context: Context, item: Playlist) {
     when (item.audioType) {
         "pocketcasts" -> {
@@ -648,9 +668,15 @@ private fun launchAudioShortcut(context: Context, item: Playlist) {
             else runCatching { context.startActivity(intent) }.onFailure { Toast.makeText(context, "Impossible d'ouvrir Pocket Casts.", Toast.LENGTH_LONG).show() }
         }
         "audible" -> {
-            val intent = context.packageManager.getLaunchIntentForPackage("com.audible.application")
-            if (intent == null) Toast.makeText(context, "Audible n'est pas installé.", Toast.LENGTH_LONG).show()
-            else runCatching { context.startActivity(intent) }.onFailure { Toast.makeText(context, "Impossible d'ouvrir Audible.", Toast.LENGTH_LONG).show() }
+            if (item.externalUrl.isNotBlank()) {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.externalUrl))) }
+                    .onFailure { Toast.makeText(context, "Impossible d'ouvrir ce lien Audible.", Toast.LENGTH_LONG).show() }
+            } else {
+                val intent = context.packageManager.getLaunchIntentForPackage("com.audible.application")
+                if (intent == null) Toast.makeText(context, "Audible n'est pas installé.", Toast.LENGTH_LONG).show()
+                else runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    .onFailure { Toast.makeText(context, "Impossible d'ouvrir Audible.", Toast.LENGTH_LONG).show() }
+            }
         }
         "local" -> {
             runCatching {
