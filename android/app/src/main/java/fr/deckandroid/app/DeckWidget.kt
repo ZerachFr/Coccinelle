@@ -56,10 +56,15 @@ class DeckWidget : GlanceAppWidget() {
             val bitmap = playlist?.imagePath?.takeIf { it.isNotBlank() }?.let(::loadWidgetThumbnail)
             Triple(playlist?.name ?: "Ajouter", bitmap, playlist?.let { playlistUrl(it) })
         }
+        val pinned = playlists[DeckData.pinnedMusicWidget(context)]
+            ?: slots.firstNotNullOfOrNull { playlists[it.playlistId] }
+        val compactTile = pinned?.let { Triple(it.name, it.imagePath.takeIf { path -> path.isNotBlank() }?.let(::loadWidgetThumbnail), playlistUrl(it)) }
+            ?: Triple("Choisir une playlist", null, null)
         provideContent {
             AdaptiveWidgetGrid(
                 title = "COCCINELLE / MUSIQUE",
                 tiles = tiles,
+                compactTile = compactTile,
                 background = Color(0xFF35404A),
                 context = context
             )
@@ -78,10 +83,15 @@ class NavDeckWidget : GlanceAppWidget() {
             val bitmap = destination?.imagePath?.takeIf { it.isNotBlank() }?.let(::loadWidgetThumbnail)
             Triple(destination?.name ?: "Ajouter", bitmap, destination?.let { destinationUrl(it) })
         }
+        val pinned = destinations[DeckData.pinnedNavWidget(context)]
+            ?: slots.firstNotNullOfOrNull { destinations[it.destinationId] }
+        val compactTile = pinned?.let { Triple(it.name, it.imagePath.takeIf { path -> path.isNotBlank() }?.let(::loadWidgetThumbnail), destinationUrl(it)) }
+            ?: Triple("Choisir une destination", null, null)
         provideContent {
             AdaptiveWidgetGrid(
                 title = "COCCINELLE / NAVIGATION",
                 tiles = tiles,
+                compactTile = compactTile,
                 background = Color(0xFF51404A),
                 context = context
             )
@@ -93,15 +103,14 @@ class NavDeckWidget : GlanceAppWidget() {
 private fun AdaptiveWidgetGrid(
     title: String,
     tiles: List<Triple<String, Bitmap?, String?>>,
+    compactTile: Triple<String, Bitmap?, String?>,
     background: Color,
     context: Context
 ) {
     val available = LocalSize.current
     val compact = available.width < 180.dp || available.height < 150.dp
-    val first = tiles.firstOrNull() ?: Triple("Ajouter", null, null)
-
     if (compact) {
-        val (label, bitmap, target) = first
+        val (label, bitmap, target) = compactTile
         WidgetTile(
             modifier = GlanceModifier.fillMaxSize(),
             label = if (label.length > 7) label.take(7) + "…" else label,
