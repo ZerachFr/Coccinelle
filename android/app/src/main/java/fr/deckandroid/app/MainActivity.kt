@@ -29,6 +29,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -400,18 +401,20 @@ private fun SlotGrid(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DeckTile(number: Int, title: String, imagePath: String, accent: Color, modifier: Modifier, onTap: () -> Unit, onLong: () -> Unit) {
+    val palette = LocalDeckPalette.current
     val bitmap = remember(imagePath) { if (imagePath.isNotBlank()) runCatching { BitmapFactory.decodeFile(imagePath)?.asImageBitmap() }.getOrNull() else null }
     Box(
-        modifier.clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(accent.copy(alpha = .98f), accent.copy(alpha = .64f), Color(0xFF17191E))))
-            .border(1.dp, Color.White.copy(alpha = .13f), RoundedCornerShape(22.dp))
+        modifier.shadow(14.dp, RoundedCornerShape(22.dp), ambientColor = accent.copy(alpha = .16f), spotColor = accent.copy(alpha = .22f))
+            .clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(accent.copy(alpha = .96f), accent.copy(alpha = .55f), palette.panel)))
+            .border(1.dp, accent.copy(alpha = .42f), RoundedCornerShape(22.dp))
             .combinedClickable(onClick = onTap, onLongClick = onLong)
     ) {
         if (bitmap != null) Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .05f), Color.Black.copy(alpha = .72f)))))
-        Text(number.toString().padStart(2, '0'), color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.TopStart).padding(10.dp).background(Color(0xB814171C), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 5.dp))
-        Text(title, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 2, modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 12.dp, vertical = 13.dp))
-        if (title.startsWith("Ajouter")) Text("+", color = Color.White.copy(alpha = .9f), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.align(Alignment.Center))
+        Text(number.toString().padStart(2, '0'), color = palette.text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.TopStart).padding(10.dp).background(palette.panel.copy(alpha = .82f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 5.dp))
+        Text(title, color = palette.text, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 2, modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 12.dp, vertical = 13.dp))
+        if (title.startsWith("Ajouter")) Text("+", color = palette.accent.copy(alpha = .95f), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.align(Alignment.Center))
     }
 }
 
@@ -420,13 +423,15 @@ private fun MusicLibraryScreen(
     items: List<Playlist>, sort: String, onSort: (String) -> Unit,
     onBack: () -> Unit, onAdd: () -> Unit, onEdit: (Playlist) -> Unit, onAssign: (Playlist) -> Unit, onPin: (Playlist) -> Unit
 ) {
+    val palette = LocalDeckPalette.current
     val ordered = when (sort) {
         "plays" -> items.sortedByDescending { it.plays }
         "az" -> items.sortedBy { it.name.lowercase() }
         "added" -> items.sortedByDescending { it.addedAt }
         else -> items.sortedByDescending { it.lastPlayedAt }
     }
-    Column(Modifier.fillMaxSize().background(Color(0xFF151B22)).padding(16.dp)) {
+    val palette = LocalDeckPalette.current
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(palette.backgroundTop, palette.backgroundBottom))).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("‹ Retour") }
             Text("Bibliothèque musicale", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -456,14 +461,15 @@ private fun DestinationLibraryScreen(
     items: List<Destination>, onBack: () -> Unit, onAdd: () -> Unit,
     onEdit: (Destination) -> Unit, onAssign: (Destination) -> Unit, onPin: (Destination) -> Unit
 ) {
-    Column(Modifier.fillMaxSize().background(Color(0xFF19191F)).padding(16.dp)) {
+    val palette = LocalDeckPalette.current
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(palette.backgroundTop, palette.backgroundBottom))).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("‹ Retour") }
             Text("Bibliothèque GPS", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             Button(onClick = onAdd) { Text("+ Ajouter") }
         }
-        Text("Les destinations restent ici même quand tu les retires des huit touches.", color = Color(0xFFB8C0C7), style = MaterialTheme.typography.bodySmall)
+        Text("Les destinations restent ici même quand tu les retires des huit touches.", color = palette.muted, style = MaterialTheme.typography.bodySmall)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) {
             items(items.sortedBy { it.name.lowercase() }, key = { it.id }) { item ->
                 val subtitle = listOf(item.address.takeIf { it.isNotBlank() }, item.abrpLink.takeIf { it.isNotBlank() }?.let { "Lien ABRP enregistré" }).filterNotNull().joinToString(" · ")
@@ -476,15 +482,16 @@ private fun DestinationLibraryScreen(
 
 @Composable
 private fun LibraryCard(title: String, subtitle: String, imagePath: String, onEdit: () -> Unit, onAssign: () -> Unit, onPin: () -> Unit) {
+    val palette = LocalDeckPalette.current
     val bitmap = remember(imagePath) { if (imagePath.isNotBlank()) runCatching { BitmapFactory.decodeFile(imagePath)?.asImageBitmap() }.getOrNull() else null }
-    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF26313A)), modifier = Modifier.fillMaxWidth()) {
+    Card(colors = CardDefaults.cardColors(containerColor = palette.panelRaised), modifier = Modifier.fillMaxWidth().border(1.dp, palette.border.copy(alpha = .75f), RoundedCornerShape(12.dp))) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.size(62.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF3B4B54))) {
+            Box(Modifier.size(62.dp).clip(RoundedCornerShape(12.dp)).background(palette.panel)) {
                 if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
             Column(Modifier.weight(1f)) {
-                Text(title, color = Color.White, fontWeight = FontWeight.Bold)
-                if (subtitle.isNotBlank()) Text(subtitle, color = Color(0xFFB8C0C7), maxLines = 2, style = MaterialTheme.typography.bodySmall)
+                Text(title, color = palette.text, fontWeight = FontWeight.Bold)
+                if (subtitle.isNotBlank()) Text(subtitle, color = palette.muted, maxLines = 2, style = MaterialTheme.typography.bodySmall)
             }
             Column(horizontalAlignment = Alignment.End) {
                 TextButton(onClick = onAssign) { Text("Placer") }
