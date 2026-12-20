@@ -10,7 +10,10 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
-import androidx.glance.action.actionStartActivity
+import androidx.glance.action.ActionCallback
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
+import androidx.glance.action.actionRunCallback
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -40,10 +43,7 @@ class DeckWidget : GlanceAppWidget() {
             val bitmap = playlist?.imagePath?.takeIf { it.isNotBlank() }?.let {
                 runCatching { loadWidgetThumbnail(it) }.getOrNull()
             }
-            val intent = if (playlist != null) {
-                Intent(Intent.ACTION_VIEW, Uri.parse(playlistUrl(playlist))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            } else Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            Triple(playlist?.name ?: "Ajouter", bitmap, intent)
+            Triple(playlist?.name ?: "Ajouter", bitmap, playlist?.let { playlistUrl(it) }.orEmpty())
         }
         provideContent {
             Column(GlanceModifier.fillMaxSize().background(ColorProvider(Color(0xFF10172D))).padding(6.dp)) {
@@ -53,11 +53,11 @@ class DeckWidget : GlanceAppWidget() {
                     Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
                         for (col in 0..1) {
                             val index = row * 2 + col
-                            val (label, bitmap, intent) = tiles[index]
+                            val (label, bitmap, target) = tiles[index]
                             Box(
                                 GlanceModifier.defaultWeight().fillMaxHeight().padding(3.dp)
                                     .background(ColorProvider(Color(0xFF293F86)))
-                                    .clickable(actionStartActivity(intent)),
+                                    .clickable(actionRunCallback<OpenWidgetTarget>(actionParametersOf(OpenWidgetTarget.targetKey to target))),
                                 contentAlignment = Alignment.BottomStart
                             ) {
                                 if (bitmap != null) Image(
@@ -89,10 +89,7 @@ class NavDeckWidget : GlanceAppWidget() {
                 runCatching { BitmapFactory.decodeFile(it) }.getOrNull()
             }
             val url = destination?.let { destinationUrl(it) }
-            val intent = if (!url.isNullOrBlank()) {
-                Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            } else Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            Triple(destination?.name ?: "Ajouter", bitmap, intent)
+            Triple(destination?.name ?: "Ajouter", bitmap, url.orEmpty())
         }
         provideContent {
             Column(GlanceModifier.fillMaxSize().background(ColorProvider(Color(0xFF1B172B))).padding(6.dp)) {
@@ -102,11 +99,11 @@ class NavDeckWidget : GlanceAppWidget() {
                     Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
                         for (col in 0..1) {
                             val index = row * 2 + col
-                            val (label, bitmap, intent) = tiles[index]
+                            val (label, bitmap, target) = tiles[index]
                             Box(
                                 GlanceModifier.defaultWeight().fillMaxHeight().padding(3.dp)
                                     .background(ColorProvider(Color(0xFF573584)))
-                                    .clickable(actionStartActivity(intent)),
+                                    .clickable(actionRunCallback<OpenWidgetTarget>(actionParametersOf(OpenWidgetTarget.targetKey to target))),
                                 contentAlignment = Alignment.BottomStart
                             ) {
                                 if (bitmap != null) Image(
@@ -134,4 +131,20 @@ private fun loadWidgetThumbnail(path: String): android.graphics.Bitmap? {
     val sample = (maxOf(bounds.outWidth, bounds.outHeight) / 128).coerceAtLeast(1)
     val options = BitmapFactory.Options().apply { inSampleSize = sample }
     return BitmapFactory.decodeFile(path, options)
+}
+
+class OpenWidgetTarget : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val target = parameters[targetKey].orEmpty()
+        val intent = if (target.isBlank()) Intent(context, MainActivity::class.java)
+            else Intent(Intent.ACTION_VIEW, Uri.parse(target))
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }.onFailure {
+            context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    companion object {
+        val targetKey = ActionParameters.Key<String>("coccinelle_widget_target")
+    }
 }
