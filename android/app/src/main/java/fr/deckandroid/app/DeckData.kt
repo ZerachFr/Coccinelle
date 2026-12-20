@@ -37,6 +37,8 @@ object DeckData {
     private const val DESTINATIONS = "destination_library"
     private const val NAV_SLOTS = "nav_slots"
     private const val LAST_PAGE = "last_page"
+    private const val PINNED_MUSIC = "pinned_music_widget"
+    private const val PINNED_NAV = "pinned_nav_widget"
 
     fun playlists(c: Context): List<Playlist> = readArray(c, PLAYLISTS).mapNotNull { o ->
         runCatching {
@@ -83,6 +85,11 @@ object DeckData {
     fun saveNavSlots(c: Context, items: List<NavSlot>) = writeArray(c, NAV_SLOTS, JSONArray().apply {
         items.forEach { put(JSONObject().put("index", it.index).put("destinationId", it.destinationId)) }
     })
+
+    fun pinnedMusicWidget(c: Context): String = c.getSharedPreferences(PREFS, 0).getString(PINNED_MUSIC, "") ?: ""
+    fun pinMusicWidget(c: Context, id: String) { c.getSharedPreferences(PREFS, 0).edit().putString(PINNED_MUSIC, id).apply() }
+    fun pinnedNavWidget(c: Context): String = c.getSharedPreferences(PREFS, 0).getString(PINNED_NAV, "") ?: ""
+    fun pinNavWidget(c: Context, id: String) { c.getSharedPreferences(PREFS, 0).edit().putString(PINNED_NAV, id).apply() }
 
     fun lastPage(c: Context): String = c.getSharedPreferences(PREFS, 0).getString(LAST_PAGE, "music") ?: "music"
     fun setLastPage(c: Context, page: String) { c.getSharedPreferences(PREFS, 0).edit().putString(LAST_PAGE, page).apply() }
