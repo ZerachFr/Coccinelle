@@ -134,7 +134,7 @@ fun DeckApp() {
                         SegmentedButton(selected = pager.currentPage == 1, onClick = { scope.launch { pager.animateScrollToPage(1) } }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("NAVIGATION") }
                     }
                     Surface(color = Color(0xCC080D20), shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
-                        Text(if (pager.currentPage == 0) "DECK  ·  CD CHANGER" else "DECK  ·  GPS", color = Color(0xFFDCE4FF), fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp))
+                        Text(if (pager.currentPage == 0) "COCCINELLE  ·  MUSIQUE" else "COCCINELLE  ·  GPS", color = Color(0xFFDCE4FF), fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp))
                     }
                 }
                 Spacer(Modifier.height(8.dp))
