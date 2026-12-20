@@ -2,6 +2,7 @@
     android:minWidth="180dp"
     android:minHeight="240dp"
     android:updatePeriodMillis="0"
+    android:description="@string/widget_music_description"
     android:initialLayout="@android:layout/simple_list_item_1"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen" />
