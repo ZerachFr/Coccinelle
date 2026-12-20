@@ -7,13 +7,16 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.DpSize
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.LocalSize
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
@@ -44,6 +47,11 @@ class NavWidgetReceiver : GlanceAppWidgetReceiver() {
 
 /** Eight album tiles. Tapping a populated tile starts YouTube Music via an Android activity PendingIntent. */
 class DeckWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Responsive(setOf(
+        DpSize(180.dp, 240.dp),
+        DpSize(250.dp, 300.dp),
+        DpSize(300.dp, 400.dp)
+    ))
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val playlists = DeckData.playlists(context).associateBy { it.id }
         val slots = DeckData.musicSlots(context)
@@ -53,16 +61,19 @@ class DeckWidget : GlanceAppWidget() {
             Triple(playlist?.name ?: "Ajouter", bitmap, playlist?.let { playlistUrl(it) })
         }
         provideContent {
+            val available = LocalSize.current
+            val tileWidth = ((available.width - 20.dp) / 2).coerceAtLeast(72.dp)
+            val tileHeight = ((available.height - 48.dp) / 4).coerceAtLeast(44.dp)
             Column(GlanceModifier.fillMaxSize().background(ColorProvider(Color(0xFF17191F))).padding(7.dp)) {
                 Text("COCCINELLE  /  MUSIQUE", style = TextStyle(color = ColorProvider(Color(0xFFFF9A83))))
                 Spacer(GlanceModifier.height(5.dp))
                 for (row in 0..3) {
-                    Row(GlanceModifier.fillMaxWidth().height(76.dp)) {
+                    Row(GlanceModifier.fillMaxWidth().height(tileHeight)) {
                         for (col in 0..1) {
                             val index = row * 2 + col
                             val (label, bitmap, target) = tiles[index]
                             WidgetTile(
-                                modifier = GlanceModifier.width(120.dp).fillMaxHeight().padding(3.dp),
+                                modifier = GlanceModifier.width(tileWidth).height(tileHeight).padding(3.dp),
                                 label = label,
                                 bitmap = bitmap,
                                 background = Color(0xFF35404A),
@@ -78,6 +89,11 @@ class DeckWidget : GlanceAppWidget() {
 
 /** Eight destination tiles. Tapping a populated tile opens the selected navigation app directly. */
 class NavDeckWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Responsive(setOf(
+        DpSize(180.dp, 240.dp),
+        DpSize(250.dp, 300.dp),
+        DpSize(300.dp, 400.dp)
+    ))
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val destinations = DeckData.destinations(context).associateBy { it.id }
         val slots = DeckData.navSlots(context)
@@ -87,16 +103,19 @@ class NavDeckWidget : GlanceAppWidget() {
             Triple(destination?.name ?: "Ajouter", bitmap, destination?.let { destinationUrl(it) })
         }
         provideContent {
+            val available = LocalSize.current
+            val tileWidth = ((available.width - 20.dp) / 2).coerceAtLeast(72.dp)
+            val tileHeight = ((available.height - 48.dp) / 4).coerceAtLeast(44.dp)
             Column(GlanceModifier.fillMaxSize().background(ColorProvider(Color(0xFF17191F))).padding(7.dp)) {
                 Text("COCCINELLE  /  NAVIGATION", style = TextStyle(color = ColorProvider(Color(0xFFFF9A83))))
                 Spacer(GlanceModifier.height(5.dp))
                 for (row in 0..3) {
-                    Row(GlanceModifier.fillMaxWidth().height(76.dp)) {
+                    Row(GlanceModifier.fillMaxWidth().height(tileHeight)) {
                         for (col in 0..1) {
                             val index = row * 2 + col
                             val (label, bitmap, target) = tiles[index]
                             WidgetTile(
-                                modifier = GlanceModifier.width(120.dp).fillMaxHeight().padding(3.dp),
+                                modifier = GlanceModifier.width(tileWidth).height(tileHeight).padding(3.dp),
                                 label = label,
                                 bitmap = bitmap,
                                 background = Color(0xFF51404A),
