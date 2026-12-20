@@ -95,8 +95,8 @@ fun DeckApp() {
     var pendingNavSlot by remember { mutableStateOf<Int?>(null) }
     val pager = rememberPagerState(initialPage = if (DeckData.lastPage(context) == "nav") 1 else 0) { 2 }
     val scope = rememberCoroutineScope()
-    val musicBg = Brush.linearGradient(listOf(palette.backgroundTop, palette.backgroundMiddle, palette.backgroundBottom))
-    val navBg = Brush.linearGradient(listOf(palette.backgroundTop, palette.backgroundMiddle.copy(alpha = .92f), palette.backgroundBottom))
+    val musicBg = Brush.linearGradient(listOf(palette.backgroundTop, palette.musicTile.copy(alpha = .42f), palette.backgroundMiddle, palette.backgroundBottom))
+    val navBg = Brush.linearGradient(listOf(palette.backgroundTop, palette.navigationTile.copy(alpha = .42f), palette.backgroundMiddle, palette.backgroundBottom))
 
     fun reload() {
         playlists = DeckData.playlists(context)
@@ -158,7 +158,7 @@ fun DeckApp() {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("✦  COCCINELLE", color = palette.accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
-                        Text(if (pager.currentPage == 0) "Ton espace musique" else "Tes destinations", color = palette.text, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text(if (pager.currentPage == 0) "Ton espace musique" else "Tes destinations", color = if (pager.currentPage == 0) palette.musicTile else palette.navigationTile, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     }
                     Surface(color = palette.panelRaised, shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, palette.border)) {
                         Text(if (pager.currentPage == 0) "8 DISQUES" else "8 ADRESSES", color = palette.text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
@@ -183,8 +183,8 @@ fun DeckApp() {
                         val selected = pager.currentPage == index
                         Surface(
                             onClick = { scope.launch { pager.animateScrollToPage(index) } },
-                            color = if (selected) palette.accent.copy(alpha = .20f) else Color.Transparent,
-                            contentColor = if (selected) palette.accent else palette.muted,
+                            color = if (selected) (if (index == 0) palette.musicTile else palette.navigationTile).copy(alpha = .22f) else Color.Transparent,
+                            contentColor = if (selected) (if (index == 0) palette.musicTile else palette.navigationTile) else palette.muted,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -415,7 +415,12 @@ private fun DeckTile(number: Int, title: String, imagePath: String, accent: Colo
             .combinedClickable(onClick = onTap, onLongClick = onLong)
     ) {
         if (bitmap != null) Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .05f), Color.Black.copy(alpha = .72f)))))
+        // Fine crystal-like sheen: a soft diagonal reflection that leaves the cover readable.
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(
+            Color.White.copy(alpha = .24f), Color.White.copy(alpha = .08f),
+            Color.Transparent, Color.Transparent
+        ))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .04f), Color.Black.copy(alpha = .72f)))))
         Text(number.toString().padStart(2, '0'), color = palette.text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.TopStart).padding(10.dp).background(palette.panel.copy(alpha = .82f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 5.dp))
         Text(title, color = palette.text, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 2, modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 12.dp, vertical = 13.dp))
         if (title.startsWith("Ajouter")) Text("+", color = palette.accent.copy(alpha = .95f), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.align(Alignment.Center))
