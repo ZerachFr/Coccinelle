@@ -1,22 +1,19 @@
 package fr.deckandroid.app
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.ui.graphics.Color
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.action.actionStartActivity
-import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
-import androidx.glance.cornerRadius
 import androidx.glance.layout.*
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import androidx.glance.unit.dp
 
 class DeckWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = DeckWidget()
@@ -26,6 +23,7 @@ class NavWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = NavDeckWidget()
 }
 
+/** Music widget: each tile opens Coccinelle, where its playlist can be managed or played. */
 class DeckWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         DeckData.seedIfEmpty(context)
@@ -41,11 +39,10 @@ class DeckWidget : GlanceAppWidget() {
                             val slot = slots[row * 2 + col]
                             val playlist = playlists[slot.playlistId]
                             val label = playlist?.name ?: "Disque ${slot.index}  +"
-                            val intent = if (playlist != null) Intent(Intent.ACTION_VIEW, Uri.parse(playlistUrl(playlist))) else Intent(context, MainActivity::class.java)
                             Box(
                                 GlanceModifier.defaultWeight().fillMaxHeight().padding(3.dp)
-                                    .background(ColorProvider(Color(0xFF293F86))).cornerRadius(12.dp)
-                                    .clickable(actionStartActivity(intent)),
+                                    .background(ColorProvider(Color(0xFF293F86)))
+                                    .clickable(actionStartActivity<MainActivity>()),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text("${slot.index}  $label", style = TextStyle(color = ColorProvider(Color.White)))
@@ -58,6 +55,7 @@ class DeckWidget : GlanceAppWidget() {
     }
 }
 
+/** Navigation widget: opens Coccinelle to select or launch a saved destination. */
 class NavDeckWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         DeckData.seedIfEmpty(context)
@@ -73,12 +71,10 @@ class NavDeckWidget : GlanceAppWidget() {
                             val slot = slots[row * 2 + col]
                             val destination = destinations[slot.destinationId]
                             val label = destination?.name ?: "Destination ${slot.index}  +"
-                            val url = destination?.let { destinationUrl(it) }
-                            val intent = if (!url.isNullOrBlank()) Intent(Intent.ACTION_VIEW, Uri.parse(url)) else Intent(context, MainActivity::class.java)
                             Box(
                                 GlanceModifier.defaultWeight().fillMaxHeight().padding(3.dp)
-                                    .background(ColorProvider(Color(0xFF573584))).cornerRadius(12.dp)
-                                    .clickable(actionStartActivity(intent)),
+                                    .background(ColorProvider(Color(0xFF573584)))
+                                    .clickable(actionStartActivity<MainActivity>()),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text("${slot.index}  $label", style = TextStyle(color = ColorProvider(Color.White)))
