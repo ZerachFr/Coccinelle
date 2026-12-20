@@ -91,8 +91,8 @@ fun DeckApp() {
     var pendingNavSlot by remember { mutableStateOf<Int?>(null) }
     val pager = rememberPagerState(initialPage = if (DeckData.lastPage(context) == "nav") 1 else 0) { 2 }
     val scope = rememberCoroutineScope()
-    val musicBg = Brush.linearGradient(listOf(Color(0xFF080F1D), Color(0xFF142342), Color(0xFF080F1D)))
-    val navBg = Brush.linearGradient(listOf(Color(0xFF100C20), Color(0xFF24133D), Color(0xFF100C20)))
+    val musicBg = Brush.linearGradient(listOf(Color(0xFF17191E), Color(0xFF28232A), Color(0xFF17191E)))
+    val navBg = Brush.linearGradient(listOf(Color(0xFF19191D), Color(0xFF302329), Color(0xFF19191D)))
 
     fun reload() {
         playlists = DeckData.playlists(context)
@@ -142,21 +142,21 @@ fun DeckApp() {
     }
 
     MaterialTheme(colorScheme = darkColorScheme(
-        primary = Color(0xFF39B9FF), onPrimary = Color(0xFF061421),
-        secondary = Color(0xFF9D7BFF), tertiary = Color(0xFF4DEBDA),
-        background = Color(0xFF080C16), surface = Color(0xFF111C2C),
-        surfaceVariant = Color(0xFF1A2940), onSurface = Color(0xFFEAF4FF),
-        onSurfaceVariant = Color(0xFF9EB2CA), outline = Color(0xFF354B6B)
+        primary = Color(0xFFFF806B), onPrimary = Color(0xFF24110E),
+        secondary = Color(0xFFE6B86A), tertiary = Color(0xFF9CCBC0),
+        background = Color(0xFF11151B), surface = Color(0xFF202832),
+        surfaceVariant = Color(0xFF2A343E), onSurface = Color(0xFFF5F1EA),
+        onSurfaceVariant = Color(0xFFB8C0C7), outline = Color(0xFF52606B)
     )) {
         if (library == null) {
             Column(Modifier.fillMaxSize().background(if (pager.currentPage == 0) musicBg else navBg).padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("COCCINELLE", color = Color(0xFF63C9FF), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
-                        Text(if (pager.currentPage == 0) "Ton espace musique" else "Tes destinations", color = Color(0xFFEAF4FF), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text("COCCINELLE", color = Color(0xFFFF927F), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+                        Text(if (pager.currentPage == 0) "Ton espace musique" else "Tes destinations", color = Color(0xFFF5F1EA), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     }
-                    Surface(color = Color(0xFF17283E), shape = RoundedCornerShape(16.dp)) {
-                        Text(if (pager.currentPage == 0) "8 DISQUES" else "8 ADRESSES", color = Color(0xFFC9E6FF), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+                    Surface(color = Color(0xFF28323B), shape = RoundedCornerShape(16.dp)) {
+                        Text(if (pager.currentPage == 0) "8 DISQUES" else "8 ADRESSES", color = Color(0xFFD8E0E5), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -169,15 +169,15 @@ fun DeckApp() {
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(
-                    Modifier.fillMaxWidth().background(Color(0xFF172238), RoundedCornerShape(18.dp)).padding(4.dp),
+                    Modifier.fillMaxWidth().background(Color(0xFF28262C), RoundedCornerShape(18.dp)).padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     listOf("MUSIQUE", "NAVIGATION").forEachIndexed { index, label ->
                         val selected = pager.currentPage == index
                         Surface(
                             onClick = { scope.launch { pager.animateScrollToPage(index) } },
-                            color = if (selected) Color(0xFF63C9FF) else Color.Transparent,
-                            contentColor = if (selected) Color.White else Color(0xFF9EB2CA),
+                            color = if (selected) Color(0xFFFF927F) else Color.Transparent,
+                            contentColor = if (selected) Color(0xFF241613) else Color(0xFFCAC3C7),
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -200,7 +200,7 @@ fun DeckApp() {
                                 modifier = Modifier.weight(1f),
                                 titles = (1..8).map { n -> playlists.firstOrNull { it.id == musicSlots.first { s -> s.index == n }.playlistId }?.name ?: "Ajouter une liste" },
                                 images = (1..8).map { n -> playlists.firstOrNull { it.id == musicSlots.first { s -> s.index == n }.playlistId }?.imagePath.orEmpty() },
-                                accent = Color(0xFF174B78),
+                                accent = Color(0xFF334B58),
                                 onTap = { n ->
                                     val p = playlists.firstOrNull { it.id == musicSlots.first { s -> s.index == n }.playlistId }
                                     if (p == null) assignMusicSlot = n else playPlaylist(p)
@@ -219,7 +219,7 @@ fun DeckApp() {
                                 modifier = Modifier.weight(1f),
                                 titles = (1..8).map { n -> destinations.firstOrNull { it.id == navSlots.first { s -> s.index == n }.destinationId }?.name ?: "Ajouter une destination" },
                                 images = (1..8).map { n -> destinations.firstOrNull { it.id == navSlots.first { s -> s.index == n }.destinationId }?.imagePath.orEmpty() },
-                                accent = Color(0xFF493078),
+                                accent = Color(0xFF74434A),
                                 onTap = { n ->
                                     val d = destinations.firstOrNull { it.id == navSlots.first { s -> s.index == n }.destinationId }
                                     if (d == null) assignNavSlot = n else openUrl(destinationUrl(d))
@@ -390,7 +390,7 @@ private fun MusicLibraryScreen(
         "added" -> items.sortedByDescending { it.addedAt }
         else -> items.sortedByDescending { it.lastPlayedAt }
     }
-    Column(Modifier.fillMaxSize().background(Color(0xFF0B1422)).padding(16.dp)) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF151B22)).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("‹ Retour") }
             Text("Bibliothèque musicale", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -420,7 +420,7 @@ private fun DestinationLibraryScreen(
     items: List<Destination>, onBack: () -> Unit, onAdd: () -> Unit,
     onEdit: (Destination) -> Unit, onAssign: (Destination) -> Unit, onPin: (Destination) -> Unit
 ) {
-    Column(Modifier.fillMaxSize().background(Color(0xFF100D20)).padding(16.dp)) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF19191F)).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("‹ Retour") }
             Text("Bibliothèque GPS", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
