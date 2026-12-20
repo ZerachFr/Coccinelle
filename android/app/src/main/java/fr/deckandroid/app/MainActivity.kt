@@ -60,6 +60,19 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun DeckApp() {
     val context = LocalContext.current
+    var restoreUri by remember { mutableStateOf<Uri?>(null) }
+    val exportBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) {
+            runCatching {
+                val output = requireNotNull(context.contentResolver.openOutputStream(uri)) { "Impossible de créer le fichier." }
+                output.use { BackupManager.export(context, it) }
+            }.onSuccess { Toast.makeText(context, "Sauvegarde Coccinelle exportée.", Toast.LENGTH_LONG).show() }
+             .onFailure { Toast.makeText(context, "Échec de la sauvegarde : ${it.message}", Toast.LENGTH_LONG).show() }
+        }
+    }
+    val importBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) restoreUri = uri
+    }
     var playlists by remember { mutableStateOf(DeckData.playlists(context)) }
     var musicSlots by remember { mutableStateOf(DeckData.musicSlots(context)) }
     var destinations by remember { mutableStateOf(DeckData.destinations(context)) }
@@ -146,7 +159,15 @@ fun DeckApp() {
                         Text(if (pager.currentPage == 0) "8 DISQUES" else "8 ADRESSES", color = Color(0xFFD8E0E5), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
                     }
                 }
-                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { exportBackup.launch("coccinelle-backup.zip") }) {
+                        Text("⇧ Sauvegarder")
+                    }
+                    TextButton(onClick = { importBackup.launch(arrayOf("application/zip", "application/octet-stream")) }) {
+                        Text("⇩ Restaurer")
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
                 Row(
                     Modifier.fillMaxWidth().background(Color(0xFF28262C), RoundedCornerShape(18.dp)).padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -265,6 +286,30 @@ fun DeckApp() {
             DeckData.saveNavSlots(context, navSlots.map { if (it.index == slot) it.copy(destinationId = item.id) else it })
             placingDestination = null; reload()
         })
+    }
+
+    restoreUri?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { restoreUri = null },
+            title = { Text("Restaurer une sauvegarde ?") },
+            text = { Text("Les bibliothèques et réglages actuels seront remplacés par ceux de l'archive. Une copie de sécurité est créée avant la restauration.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching {
+                        val input = requireNotNull(context.contentResolver.openInputStream(uri)) { "Impossible de lire le fichier." }
+                        input.use { BackupManager.restore(context, it) }
+                    }.onSuccess {
+                        restoreUri = null
+                        reload()
+                        Toast.makeText(context, "Sauvegarde restaurée.", Toast.LENGTH_LONG).show()
+                    }.onFailure {
+                        restoreUri = null
+                        Toast.makeText(context, "Échec de la restauration : ${it.message}", Toast.LENGTH_LONG).show()
+                    }
+                }) { Text("Restaurer") }
+            },
+            dismissButton = { TextButton(onClick = { restoreUri = null }) { Text("Annuler") } }
+        )
     }
 
     if (addingPlaylist || editingPlaylist != null) {
