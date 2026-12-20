@@ -30,6 +30,7 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.width
+import androidx.glance.layout.defaultWeight
 import androidx.glance.layout.padding
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -113,7 +114,7 @@ private fun AdaptiveWidgetGrid(
         val (label, bitmap, target) = compactTile
         WidgetTile(
             modifier = GlanceModifier.fillMaxSize(),
-            label = if (label.length > 7) label.take(7) + "…" else label,
+            label = label,
             compact = true,
             bitmap = bitmap,
             background = background,
@@ -121,45 +122,42 @@ private fun AdaptiveWidgetGrid(
                 ?: actionStartActivity(Intent(context, MainActivity::class.java))
         )
     } else {
-        val horizontalPadding = 7.dp
-        val columns = if (available.width < 170.dp) 1 else 2
+        // Use Glance's weighted layout instead of calculated fixed pixel widths/heights.
+        // This lets Android distribute the actual host-provided widget bounds evenly.
+        val columns = if (available.width < 220.dp) 1 else 2
         val showTitle = available.height >= 170.dp
-        val headerHeight = if (showTitle) 27.dp else 0.dp
-        val usableHeight = (available.height - headerHeight - 19.dp).coerceAtLeast(48.dp)
-        val rowsThatFit = (usableHeight / 52.dp).toInt().coerceAtLeast(1)
-        val visibleCount = (rowsThatFit * columns).coerceAtMost(tiles.size)
-        val visibleTiles = tiles.take(visibleCount)
-        val rows = (visibleTiles.size + columns - 1) / columns
-        val rowHeight = usableHeight / rows.coerceAtLeast(1)
-        val tileHeight = (rowHeight - 6.dp).coerceAtLeast(24.dp)
-        val innerWidth = available.width - horizontalPadding * 2
-        val tileWidth = ((innerWidth / columns) - 6.dp).coerceAtLeast(24.dp)
+        val maxRows = when {
+            available.height < 230.dp -> 1
+            available.height < 340.dp -> 2
+            else -> 4
+        }
+        val visibleTiles = tiles.take((maxRows * columns).coerceAtMost(tiles.size))
+        val rows = visibleTiles.chunked(columns)
 
         Column(
             GlanceModifier.fillMaxSize()
                 .background(ColorProvider(Color(0xFF17191F)))
-                .padding(horizontal = horizontalPadding, vertical = 7.dp)
+                .padding(horizontal = 7.dp, vertical = 7.dp)
         ) {
             if (showTitle) {
                 Text(title, style = TextStyle(color = ColorProvider(Color(0xFFFF9A83))))
                 Spacer(GlanceModifier.height(5.dp))
             }
-            for (row in 0 until rows) {
-                Row(GlanceModifier.fillMaxWidth().height(rowHeight)) {
-                    for (col in 0 until columns) {
-                        val index = row * columns + col
-                        if (index < visibleTiles.size) {
-                            val (label, bitmap, target) = visibleTiles[index]
-                            WidgetTile(
-                                modifier = GlanceModifier.width(tileWidth).height(tileHeight).padding(3.dp),
-                                label = label,
-                                compact = false,
-                                bitmap = bitmap,
-                                background = background,
-                                action = target?.let { externalAction(it) }
-                                    ?: actionStartActivity(Intent(context, MainActivity::class.java))
-                            )
-                        }
+            rows.forEach { rowTiles ->
+                Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
+                    rowTiles.forEach { (label, bitmap, target) ->
+                        WidgetTile(
+                            modifier = GlanceModifier.defaultWeight().fillMaxHeight().padding(3.dp),
+                            label = label,
+                            compact = false,
+                            bitmap = bitmap,
+                            background = background,
+                            action = target?.let { externalAction(it) }
+                                ?: actionStartActivity(Intent(context, MainActivity::class.java))
+                        )
+                    }
+                    if (rowTiles.size < columns) {
+                        Spacer(GlanceModifier.defaultWeight())
                     }
                 }
             }
