@@ -1,9 +1,47 @@
-# Deck — PWA prototype 0.1
+# Deck Android — projet natif 0.2
 
-Installer : héberger le dossier sur HTTPS, ouvrir l’adresse dans Chrome Android, puis menu ⋮ → Installer l’application.
+Ce dépôt contient le projet Android natif de Deck, ainsi qu'une compilation automatique de l'APK par GitHub Actions. Il est séparé du site PWA : le dossier `android/` et le workflow peuvent être ajoutés au dépôt GitHub `Coccinelle` sans supprimer les fichiers du site existant.
 
-Fonctions : deux pages balayables, 8 touches Musique et 8 Navigation, appui court / long, collection et tri YouTube Music, destinations Maps/Waze/ABRP, images carrées, adresse et lien ABRP conservés ensemble, thème mémorisé et stockage local.
+## Ce qui est prévu dans cette base
 
-Limites : pas de widget natif Android ; pas de synchronisation entre appareils ; la première visite nécessite une connexion ; les liens YouTube Music ne garantissent pas la lecture automatique. L’export/import et quelques finitions restent à ajouter.
+- Deux pages horizontales : **Musique** (bleu) et **Navigation** (violet), avec balayage gauche/droite.
+- Huit touches par page ; appui court pour ouvrir le contenu, appui long pour choisir ce qui est chargé.
+- Bibliothèque musicale indépendante des huit disques.
+- Bibliothèque GPS indépendante des huit touches de navigation : une destination peut être placée sur plusieurs touches.
+- Chaque destination conserve son nom, son adresse, son application de guidage, son lien ABRP et son image indépendamment du choix Maps / Waze / ABRP.
+- Images choisies depuis le téléphone, recadrées au carré et enregistrées dans le stockage privé de l'application ; l'image appartient à l'élément de bibliothèque, pas à l'emplacement.
+- Deux widgets Android natifs : un widget Musique et un widget Navigation, chacun avec huit touches.
+- Données locales, sans compte Claude ni serveur.
+- Bibliothèques vierges au premier démarrage : aucun lien de playlist ni aucune adresse personnelle n'est embarqué dans le code ou publié sur GitHub.
 
-Les données sont conservées dans le stockage local du navigateur sur cet appareil.
+## Générer l'APK sans Android Studio
+
+1. Ouvre le dépôt GitHub `zerachfr/Coccinelle`.
+2. Ajoute le dossier `android/` et le fichier `.github/workflows/build-apk.yml` à la racine du dépôt. Ne supprime pas les fichiers du site PWA.
+3. Valide les changements (`Commit changes`).
+4. Dans GitHub, ouvre l'onglet **Actions**, puis le workflow **Build Deck APK**.
+5. Attends que l'exécution soit terminée avec une coche verte.
+6. Ouvre cette exécution et télécharge l'artefact **Deck-Android-debug-apk**. Il contient `app-debug.apk`.
+7. Transfère l'APK sur le téléphone Android et ouvre-le. Android demandera peut-être d'autoriser l'installation depuis cette source.
+
+Le workflow se relance aussi automatiquement lorsqu'un fichier sous `android/` est modifié.
+
+## Versions de construction
+
+- JDK 17
+- Gradle 8.13
+- Android Gradle Plugin 8.13.2
+- Kotlin 2.2.21
+- Android compile SDK 36, cible 35, minimum Android 8.0 (API 26)
+
+## Limites à connaître
+
+- L'APK produit par GitHub Actions est un APK **debug** installable pour les essais, pas une version publiée/signée pour le Play Store.
+- YouTube Music s'ouvre sur le lien de la playlist ; l'application ne peut pas forcer de façon fiable la lecture automatique.
+- ABRP est ouvert uniquement avec un lien HTTPS ABRP que tu as fourni. Le projet ne fabrique pas de lien ABRP à partir d'une adresse.
+- Les widgets sont des widgets d'écran d'accueil Android. Ce n'est pas une intégration Android Auto.
+- Le projet est un premier socle natif à compiler et tester sur le téléphone. La compilation finale dépendra aussi de la disponibilité des versions Gradle/AndroidX sur les dépôts Google au moment du build.
+
+## Données et images
+
+Les playlists, destinations, associations aux touches et images sont conservées dans les données privées de l'application. Les données personnelles ne sont pas incluses dans le dépôt GitHub. Désinstaller l'application peut supprimer ces données. Une fonction d'export / import sera à ajouter avant une utilisation sans sauvegarde.
