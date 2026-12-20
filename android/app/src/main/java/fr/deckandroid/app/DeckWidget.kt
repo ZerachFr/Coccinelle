@@ -96,6 +96,7 @@ class NavDeckWidget : GlanceAppWidget() {
                             val index = row * 2 + col
                             val (label, bitmap, target) = tiles[index]
                             WidgetTile(
+                                modifier = GlanceModifier.defaultWeight().fillMaxHeight().padding(3.dp),
                                 label = label,
                                 bitmap = bitmap,
                                 background = Color(0xFF51404A),
