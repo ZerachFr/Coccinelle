@@ -322,7 +322,7 @@ private fun MusicLibraryScreen(
         "added" -> items.sortedByDescending { it.addedAt }
         else -> items.sortedByDescending { it.lastPlayedAt }
     }
-    Column(Modifier.fillMaxSize().background(Color(0xFF101A3A)).padding(14.dp)) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF151B22)).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("‹ Retour") }
             Text("Bibliothèque musicale", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -352,14 +352,14 @@ private fun DestinationLibraryScreen(
     items: List<Destination>, onBack: () -> Unit, onAdd: () -> Unit,
     onEdit: (Destination) -> Unit, onAssign: (Destination) -> Unit
 ) {
-    Column(Modifier.fillMaxSize().background(Color(0xFF281447)).padding(14.dp)) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF19191F)).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("‹ Retour") }
             Text("Bibliothèque GPS", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             Button(onClick = onAdd) { Text("+ Ajouter") }
         }
-        Text("Les destinations restent ici même quand tu les retires des huit touches.", color = Color(0xFFD9C9F5), style = MaterialTheme.typography.bodySmall)
+        Text("Les destinations restent ici même quand tu les retires des huit touches.", color = Color(0xFFB8C0C7), style = MaterialTheme.typography.bodySmall)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) {
             items(items.sortedBy { it.name.lowercase() }, key = { it.id }) { item ->
                 val subtitle = listOf(item.address.takeIf { it.isNotBlank() }, item.abrpLink.takeIf { it.isNotBlank() }?.let { "Lien ABRP enregistré" }).filterNotNull().joinToString(" · ")
@@ -373,14 +373,14 @@ private fun DestinationLibraryScreen(
 @Composable
 private fun LibraryCard(title: String, subtitle: String, imagePath: String, onEdit: () -> Unit, onAssign: () -> Unit) {
     val bitmap = remember(imagePath) { if (imagePath.isNotBlank()) runCatching { BitmapFactory.decodeFile(imagePath)?.asImageBitmap() }.getOrNull() else null }
-    Card(colors = CardDefaults.cardColors(containerColor = Color(0xCC26365C)), modifier = Modifier.fillMaxWidth()) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF26313A)), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.size(62.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF465B9B))) {
+            Box(Modifier.size(62.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF3B4B54))) {
                 if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
             Column(Modifier.weight(1f)) {
                 Text(title, color = Color.White, fontWeight = FontWeight.Bold)
-                if (subtitle.isNotBlank()) Text(subtitle, color = Color(0xFFD0D8F7), maxLines = 2, style = MaterialTheme.typography.bodySmall)
+                if (subtitle.isNotBlank()) Text(subtitle, color = Color(0xFFB8C0C7), maxLines = 2, style = MaterialTheme.typography.bodySmall)
             }
             Column(horizontalAlignment = Alignment.End) {
                 TextButton(onClick = onAssign) { Text("Placer") }
