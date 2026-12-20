@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.compose.ui.graphics.Color
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.clickable
+import androidx.glance.action.clickable
 import androidx.compose.ui.unit.dp
 import androidx.glance.action.actionStartActivity
 import androidx.glance.appwidget.GlanceAppWidget
