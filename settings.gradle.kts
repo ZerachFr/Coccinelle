@@ -5,3 +5,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "DeckAndroid"
 include(":app")
+project(":app").projectDir = file("android/app")
