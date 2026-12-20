@@ -62,6 +62,7 @@ class DeckWidget : GlanceAppWidget() {
                             val index = row * 2 + col
                             val (label, bitmap, target) = tiles[index]
                             WidgetTile(
+                                modifier = GlanceModifier.defaultWeight().fillMaxHeight().padding(3.dp),
                                 label = label,
                                 bitmap = bitmap,
                                 background = Color(0xFF35404A),
@@ -109,9 +110,9 @@ class NavDeckWidget : GlanceAppWidget() {
 }
 
 @androidx.compose.runtime.Composable
-private fun WidgetTile(label: String, bitmap: Bitmap?, background: Color, action: androidx.glance.action.Action) {
+private fun WidgetTile(modifier: GlanceModifier, label: String, bitmap: Bitmap?, background: Color, action: androidx.glance.action.Action) {
     Box(
-        GlanceModifier.defaultWeight().fillMaxHeight().padding(3.dp)
+        modifier
             .background(ColorProvider(background))
             .clickable(action),
         contentAlignment = Alignment.BottomStart
