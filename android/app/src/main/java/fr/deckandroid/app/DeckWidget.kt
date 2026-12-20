@@ -28,6 +28,7 @@ import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.defaultWeight
 import androidx.glance.layout.height
 import androidx.glance.layout.width
 import androidx.glance.layout.padding
@@ -122,39 +123,29 @@ private fun AdaptiveWidgetGrid(
                 ?: actionStartActivity(Intent(context, MainActivity::class.java))
         )
     } else {
+        // Do not calculate tile dimensions from LocalSize: with SizeMode.Exact
+        // some launchers select a RemoteViews variant whose estimated size does
+        // not match the widget's visible bounds. Weighted rows/cells let the
+        // host distribute the actual available space.
         val showTitle = available.height >= 170.dp
         val titleHeight = if (showTitle) 24.dp else 0.dp
-        val outerPadding = 6.dp
-        val gap = 6.dp
-        // Use the full content width. A fixed 24dp host inset was consuming
-        // too much of narrow portrait widgets and leaving oversized side gutters.
-        val usableWidth = (available.width - outerPadding * 2).coerceAtLeast(1.dp)
-        val usableHeight = (
-            available.height - titleHeight - outerPadding * 2
-        ).coerceAtLeast(1.dp)
+        val contentHeight = (available.height - titleHeight).coerceAtLeast(1.dp)
 
-        // Respect the widget's orientation: portrait is always 2 columns x 4 rows,
-        // landscape is 4 columns x 2 rows. Use 3x3 only for a near-square widget.
-        val aspect = available.width.value / available.height.value.coerceAtLeast(1f)
-        val layout = when {
-            aspect < 0.94f -> 2 to 4
-            aspect > 1.06f -> 4 to 2
-            else -> 3 to 3
+        // A tall widget is the 2 x 4 portrait layout; a wide, short widget is
+        // 4 x 2 landscape. Avoid a near-square aspect-ratio test: Honor's
+        // estimated Exact size can be almost square even in a portrait frame.
+        val (columns, rowCount) = when {
+            contentHeight >= 300.dp -> 2 to 4
+            available.width >= 300.dp -> 4 to 2
+            else -> 2 to 4
         }
-        val columns = layout.first
-        val rowCount = layout.second
-        // Tiles follow the widget's cell proportions instead of being forced square.
-        // This fills 4x2 and 2x4 widget bounds without large empty side/top gutters.
-        val tileWidth = ((usableWidth - gap * (columns - 1)) / columns).coerceAtLeast(1.dp)
-        val tileHeight = ((usableHeight - gap * (rowCount - 1)) / rowCount).coerceAtLeast(1.dp)
-        val gridWidth = usableWidth
-        val gridHeight = usableHeight
-        val gridTiles = tiles.take(8)
+        val visibleTiles = tiles.take(columns * rowCount)
+        val rows = visibleTiles.chunked(columns)
 
         Column(
             GlanceModifier.fillMaxSize()
                 .background(ColorProvider(Color(0xFF17191F)))
-                .padding(outerPadding)
+                .padding(6.dp)
         ) {
             if (showTitle) {
                 Text(
@@ -164,37 +155,25 @@ private fun AdaptiveWidgetGrid(
                         fontSize = 12.sp
                     )
                 )
+                Spacer(GlanceModifier.height(4.dp))
             }
-            Box(
-                GlanceModifier.fillMaxWidth().defaultWeight(),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    GlanceModifier.width(gridWidth).height(gridHeight)
-                ) {
-                    repeat(rowCount) { rowIndex ->
-                        if (rowIndex > 0) Spacer(GlanceModifier.height(gap))
-                        Row(GlanceModifier.width(gridWidth).height(tileHeight)) {
-                            repeat(columns) { columnIndex ->
-                                if (columnIndex > 0) Spacer(GlanceModifier.width(gap))
-                                val tileIndex = rowIndex * columns + columnIndex
-                                val tile = gridTiles.getOrNull(tileIndex)
-                                if (tile != null) {
-                                    val (label, bitmap, target) = tile
-                                    WidgetTile(
-                                        modifier = GlanceModifier.width(tileWidth).height(tileHeight),
-                                        label = label,
-                                        compact = false,
-                                        bitmap = bitmap,
-                                        background = background,
-                                        action = target?.let { externalAction(it) }
-                                            ?: actionStartActivity(Intent(context, MainActivity::class.java))
-                                    )
-                                } else {
-                                    Spacer(GlanceModifier.width(tileWidth).height(tileHeight))
-                                }
-                            }
-                        }
+            rows.forEach { rowTiles ->
+                Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
+                    rowTiles.forEach { (label, bitmap, target) ->
+                        WidgetTile(
+                            modifier = GlanceModifier.defaultWeight()
+                                .fillMaxHeight()
+                                .padding(3.dp),
+                            label = label,
+                            compact = false,
+                            bitmap = bitmap,
+                            background = background,
+                            action = target?.let { externalAction(it) }
+                                ?: actionStartActivity(Intent(context, MainActivity::class.java))
+                        )
+                    }
+                    repeat(columns - rowTiles.size) {
+                        Spacer(GlanceModifier.defaultWeight().fillMaxHeight())
                     }
                 }
             }
