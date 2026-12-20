@@ -237,7 +237,9 @@
     text-transform: uppercase;
     text-shadow: 0 0 8px var(--lcd-glow);
   }
-  .display span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .display span { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .display-list { flex: 0 0 auto; min-height: 30px; height: 30px; margin-left: 8px; padding: 2px 10px; font-size: 0.72rem; letter-spacing: 0; text-transform: none; text-shadow: none; }
+  body[data-page="nav"] .display-list { display: none; }
 
   /* ---------- pager ---------- */
   .pager {
@@ -249,6 +251,7 @@
     overflow-y: hidden;
     scroll-snap-type: x mandatory;
     overscroll-behavior-x: contain;
+    touch-action: pan-x pan-y;
     scrollbar-width: none;
   }
   .pager::-webkit-scrollbar { display: none; }
@@ -643,17 +646,14 @@
       <button type="button" role="tab" id="tab-music" aria-controls="page-music" aria-selected="true">Musique</button>
       <button type="button" role="tab" id="tab-nav" aria-controls="page-nav" aria-selected="false">Navigation</button>
     </div>
-    <button type="button" id="theme-toggle" class="btn mini" aria-label="Changer le thème">◐</button><div class="display" id="display" aria-live="polite"><span id="display-text">Chargement…</span></div>
+    <button type="button" id="theme-toggle" class="btn mini" aria-label="Changer le thème">◐</button><div class="display" id="display" aria-live="polite"><span id="display-text">Chargement…</span><button type="button" id="to-list" class="btn mini display-list">Liste</button></div>
   </header>
 
   <div id="pager" class="pager">
     <section id="page-music" class="page" role="tabpanel" aria-labelledby="tab-music">
       <section id="view-cd" class="view-cd">
         <div id="deck" class="deck"></div>
-        <div class="foot">
-          <p id="caption" class="caption">Appui court : lancer · appui long : régler</p>
-          <button type="button" id="to-list" class="btn mini">Liste</button>
-        </div>
+        <div class="foot" hidden><p id="caption" class="caption">Appui court : lancer · appui long : régler</p></div>
       </section>
 
       <section id="view-list" class="view-list" hidden>
@@ -703,9 +703,7 @@
     <section id="page-nav" class="page theme-nav" role="tabpanel" aria-labelledby="tab-nav">
       <div class="view-cd">
         <div id="nav-deck" class="deck"></div>
-        <div class="foot">
-          <p id="nav-caption" class="caption" style="text-align:center">Appui court : guider · appui long : régler</p>
-        </div>
+        <div class="foot" hidden><p id="nav-caption" class="caption" style="text-align:center">Appui court : guider · appui long : régler</p></div>
       </div>
     </section>
   </div>
