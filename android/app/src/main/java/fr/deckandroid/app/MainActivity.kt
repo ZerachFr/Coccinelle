@@ -29,6 +29,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.border
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
@@ -48,6 +50,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         DeckData.seedIfEmpty(this)
         setContent { DeckApp() }
+        lifecycleScope.launch {
+            runCatching { DeckWidget().updateAll(this@MainActivity); NavDeckWidget().updateAll(this@MainActivity) }
+        }
     }
 }
 
@@ -73,8 +78,8 @@ fun DeckApp() {
     var pendingNavSlot by remember { mutableStateOf<Int?>(null) }
     val pager = rememberPagerState(initialPage = if (DeckData.lastPage(context) == "nav") 1 else 0) { 2 }
     val scope = rememberCoroutineScope()
-    val musicBg = Brush.linearGradient(listOf(Color(0xFF10151D), Color(0xFF1B2732), Color(0xFF10151D)))
-    val navBg = Brush.linearGradient(listOf(Color(0xFF17151C), Color(0xFF30242B), Color(0xFF17151C)))
+    val musicBg = Brush.linearGradient(listOf(Color(0xFF17191E), Color(0xFF28232A), Color(0xFF17191E)))
+    val navBg = Brush.linearGradient(listOf(Color(0xFF19191D), Color(0xFF302329), Color(0xFF19191D)))
 
     fun reload() {
         playlists = DeckData.playlists(context)
@@ -131,7 +136,7 @@ fun DeckApp() {
         onSurfaceVariant = Color(0xFFB8C0C7), outline = Color(0xFF52606B)
     )) {
         if (library == null) {
-            Column(Modifier.fillMaxSize().background(if (pager.currentPage == 0) musicBg else navBg).padding(horizontal = 10.dp, vertical = 10.dp)) {
+            Column(Modifier.fillMaxSize().background(if (pager.currentPage == 0) musicBg else navBg).padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("COCCINELLE", color = Color(0xFFFF927F), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
@@ -299,14 +304,15 @@ private fun SlotGrid(
 private fun DeckTile(number: Int, title: String, imagePath: String, accent: Color, modifier: Modifier, onTap: () -> Unit, onLong: () -> Unit) {
     val bitmap = remember(imagePath) { if (imagePath.isNotBlank()) runCatching { BitmapFactory.decodeFile(imagePath)?.asImageBitmap() }.getOrNull() else null }
     Box(
-        modifier.clip(RoundedCornerShape(24.dp))
-            .background(Brush.linearGradient(listOf(accent.copy(alpha = .94f), accent.copy(alpha = .58f), Color(0xFF151B22))))
+        modifier.clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(accent.copy(alpha = .98f), accent.copy(alpha = .64f), Color(0xFF17191E))))
+            .border(1.dp, Color.White.copy(alpha = .13f), RoundedCornerShape(22.dp))
             .combinedClickable(onClick = onTap, onLongClick = onLong)
     ) {
         if (bitmap != null) Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .05f), Color.Black.copy(alpha = .72f)))))
-        Text(number.toString().padStart(2, '0'), color = Color.White.copy(alpha = .92f), fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopStart).padding(10.dp))
-        Text(title, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 2, modifier = Modifier.align(Alignment.BottomStart).padding(10.dp))
+        Text(number.toString().padStart(2, '0'), color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.TopStart).padding(10.dp).background(Color(0xB814171C), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 5.dp))
+        Text(title, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 2, modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 12.dp, vertical = 13.dp))
         if (title.startsWith("Ajouter")) Text("+", color = Color.White.copy(alpha = .9f), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.align(Alignment.Center))
     }
 }
