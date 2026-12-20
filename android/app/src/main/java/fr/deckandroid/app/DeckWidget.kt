@@ -124,12 +124,17 @@ private fun AdaptiveWidgetGrid(
     } else {
         val showTitle = available.height >= 170.dp
         val titleHeight = if (showTitle) 24.dp else 0.dp
+        // LocalSize is the Glance content size, but some launchers add their own
+        // host insets around RemoteViews. Keep a conservative horizontal safety area.
         val outerPadding = 6.dp
+        val hostHorizontalInset = 24.dp
         val gap = 6.dp
-        val usableWidth = (available.width - outerPadding * 2).coerceAtLeast(40.dp)
+        val usableWidth = (
+            available.width - outerPadding * 2 - hostHorizontalInset * 2
+        ).coerceAtLeast(1.dp)
         val usableHeight = (
             available.height - titleHeight - outerPadding * 2
-        ).coerceAtLeast(40.dp)
+        ).coerceAtLeast(1.dp)
 
         // Pick the grid shape that gives all eight slots the largest possible square size.
         // This naturally prefers 2x4 on portrait widgets, 4x2 on landscape widgets,
@@ -146,7 +151,7 @@ private fun AdaptiveWidgetGrid(
         val tileSize = minOf(
             (usableWidth - gap * (columns - 1)) / columns,
             (usableHeight - gap * (rowCount - 1)) / rowCount
-        ).coerceAtLeast(36.dp)
+        ).coerceAtLeast(1.dp)
         val gridWidth = tileSize * columns + gap * (columns - 1)
         val gridHeight = tileSize * rowCount + gap * (rowCount - 1)
         val gridTiles = tiles.take(8)
