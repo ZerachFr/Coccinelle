@@ -431,11 +431,10 @@ private fun MusicLibraryScreen(
         "added" -> items.sortedByDescending { it.addedAt }
         else -> items.sortedByDescending { it.lastPlayedAt }
     }
-    val palette = LocalDeckPalette.current
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(palette.backgroundTop, palette.backgroundBottom))).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("‹ Retour") }
-            Text("Bibliothèque musicale", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Bibliothèque musicale", color = palette.text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             Button(onClick = onAdd) { Text("+ Ajouter") }
         }
@@ -466,7 +465,7 @@ private fun DestinationLibraryScreen(
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(palette.backgroundTop, palette.backgroundBottom))).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("‹ Retour") }
-            Text("Bibliothèque GPS", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Bibliothèque GPS", color = palette.text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             Button(onClick = onAdd) { Text("+ Ajouter") }
         }
