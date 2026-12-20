@@ -29,6 +29,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -60,6 +61,22 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun DeckApp() {
     val context = LocalContext.current
+    var restoreUri by remember { mutableStateOf<Uri?>(null) }
+    var themeId by remember { mutableStateOf(DeckData.theme(context)) }
+    var showThemePicker by remember { mutableStateOf(false) }
+    val palette = DeckThemes.get(themeId)
+    val exportBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) {
+            runCatching {
+                val output = requireNotNull(context.contentResolver.openOutputStream(uri)) { "Impossible de créer le fichier." }
+                output.use { BackupManager.export(context, it) }
+            }.onSuccess { Toast.makeText(context, "Sauvegarde Coccinelle exportée.", Toast.LENGTH_LONG).show() }
+             .onFailure { Toast.makeText(context, "Échec de la sauvegarde : ${it.message}", Toast.LENGTH_LONG).show() }
+        }
+    }
+    val importBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) restoreUri = uri
+    }
     var playlists by remember { mutableStateOf(DeckData.playlists(context)) }
     var musicSlots by remember { mutableStateOf(DeckData.musicSlots(context)) }
     var destinations by remember { mutableStateOf(DeckData.destinations(context)) }
@@ -78,8 +95,8 @@ fun DeckApp() {
     var pendingNavSlot by remember { mutableStateOf<Int?>(null) }
     val pager = rememberPagerState(initialPage = if (DeckData.lastPage(context) == "nav") 1 else 0) { 2 }
     val scope = rememberCoroutineScope()
-    val musicBg = Brush.linearGradient(listOf(Color(0xFF17191E), Color(0xFF28232A), Color(0xFF17191E)))
-    val navBg = Brush.linearGradient(listOf(Color(0xFF19191D), Color(0xFF302329), Color(0xFF19191D)))
+    val musicBg = Brush.linearGradient(listOf(palette.backgroundTop, palette.musicTile.copy(alpha = .42f), palette.backgroundMiddle, palette.backgroundBottom))
+    val navBg = Brush.linearGradient(listOf(palette.backgroundTop, palette.navigationTile.copy(alpha = .42f), palette.backgroundMiddle, palette.backgroundBottom))
 
     fun reload() {
         playlists = DeckData.playlists(context)
@@ -129,34 +146,45 @@ fun DeckApp() {
     }
 
     MaterialTheme(colorScheme = darkColorScheme(
-        primary = Color(0xFFFF806B), onPrimary = Color(0xFF24110E),
-        secondary = Color(0xFFE6B86A), tertiary = Color(0xFF9CCBC0),
-        background = Color(0xFF11151B), surface = Color(0xFF202832),
-        surfaceVariant = Color(0xFF2A343E), onSurface = Color(0xFFF5F1EA),
-        onSurfaceVariant = Color(0xFFB8C0C7), outline = Color(0xFF52606B)
+        primary = palette.accent, onPrimary = palette.backgroundTop,
+        secondary = palette.accentSecondary, tertiary = palette.accentTertiary,
+        background = palette.backgroundTop, surface = palette.panel,
+        surfaceVariant = palette.panelRaised, onSurface = palette.text,
+        onSurfaceVariant = palette.muted, outline = palette.border
     )) {
+        CompositionLocalProvider(LocalDeckPalette provides palette) {
         if (library == null) {
             Column(Modifier.fillMaxSize().background(if (pager.currentPage == 0) musicBg else navBg).padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("COCCINELLE", color = Color(0xFFFF927F), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
-                        Text(if (pager.currentPage == 0) "Ton espace musique" else "Tes destinations", color = Color(0xFFF5F1EA), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text("✦  COCCINELLE", color = palette.accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+                        Text(if (pager.currentPage == 0) "Ton espace musique" else "Tes destinations", color = if (pager.currentPage == 0) palette.musicTile else palette.navigationTile, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     }
-                    Surface(color = Color(0xFF28323B), shape = RoundedCornerShape(16.dp)) {
-                        Text(if (pager.currentPage == 0) "8 DISQUES" else "8 ADRESSES", color = Color(0xFFD8E0E5), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+                    Surface(color = palette.panelRaised, shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, palette.border)) {
+                        Text(if (pager.currentPage == 0) "8 DISQUES" else "8 ADRESSES", color = palette.text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
                     }
                 }
-                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(onClick = { showThemePicker = true }, color = palette.panelRaised.copy(alpha = .9f),
+                        shape = RoundedCornerShape(14.dp), border = androidx.compose.foundation.BorderStroke(1.dp, palette.accent.copy(alpha = .55f))) {
+                        Text(palette.name, color = palette.accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { exportBackup.launch("coccinelle-backup.zip") }) { Text("⇧ Sauvegarder") }
+                    TextButton(onClick = { importBackup.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text("⇩ Restaurer") }
+                }
+                Spacer(Modifier.height(8.dp))
                 Row(
-                    Modifier.fillMaxWidth().background(Color(0xFF28262C), RoundedCornerShape(18.dp)).padding(4.dp),
+                    Modifier.fillMaxWidth().background(palette.panel, RoundedCornerShape(18.dp)).padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     listOf("MUSIQUE", "NAVIGATION").forEachIndexed { index, label ->
                         val selected = pager.currentPage == index
                         Surface(
                             onClick = { scope.launch { pager.animateScrollToPage(index) } },
-                            color = if (selected) Color(0xFFFF927F) else Color.Transparent,
-                            contentColor = if (selected) Color(0xFF241613) else Color(0xFFCAC3C7),
+                            color = if (selected) (if (index == 0) palette.musicTile else palette.navigationTile).copy(alpha = .22f) else Color.Transparent,
+                            contentColor = if (selected) (if (index == 0) palette.musicTile else palette.navigationTile) else palette.muted,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -171,7 +199,7 @@ fun DeckApp() {
                     if (page == 0) {
                         Column(Modifier.fillMaxSize()) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Mes disques", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text("Mes disques", color = palette.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Spacer(Modifier.weight(1f))
                                 TextButton(onClick = { library = "music" }) { Text("Bibliothèque  ›") }
                             }
@@ -179,7 +207,7 @@ fun DeckApp() {
                                 modifier = Modifier.weight(1f),
                                 titles = (1..8).map { n -> playlists.firstOrNull { it.id == musicSlots.first { s -> s.index == n }.playlistId }?.name ?: "Ajouter une liste" },
                                 images = (1..8).map { n -> playlists.firstOrNull { it.id == musicSlots.first { s -> s.index == n }.playlistId }?.imagePath.orEmpty() },
-                                accent = Color(0xFF334B58),
+                                accent = palette.musicTile,
                                 onTap = { n ->
                                     val p = playlists.firstOrNull { it.id == musicSlots.first { s -> s.index == n }.playlistId }
                                     if (p == null) assignMusicSlot = n else playPlaylist(p)
@@ -190,7 +218,7 @@ fun DeckApp() {
                     } else {
                         Column(Modifier.fillMaxSize()) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Mes destinations", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text("Mes destinations", color = palette.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Spacer(Modifier.weight(1f))
                                 TextButton(onClick = { library = "nav" }) { Text("Bibliothèque  ›") }
                             }
@@ -198,7 +226,7 @@ fun DeckApp() {
                                 modifier = Modifier.weight(1f),
                                 titles = (1..8).map { n -> destinations.firstOrNull { it.id == navSlots.first { s -> s.index == n }.destinationId }?.name ?: "Ajouter une destination" },
                                 images = (1..8).map { n -> destinations.firstOrNull { it.id == navSlots.first { s -> s.index == n }.destinationId }?.imagePath.orEmpty() },
-                                accent = Color(0xFF74434A),
+                                accent = palette.navigationTile,
                                 onTap = { n ->
                                     val d = destinations.firstOrNull { it.id == navSlots.first { s -> s.index == n }.destinationId }
                                     if (d == null) assignNavSlot = n else openUrl(destinationUrl(d))
@@ -233,6 +261,39 @@ fun DeckApp() {
                 onPin = { d -> DeckData.pinNavWidget(context, d.id); scope.launch { NavDeckWidget().updateAll(context) }; Toast.makeText(context, "Destination épinglée dans le widget compact.", Toast.LENGTH_SHORT).show() }
             )
         }
+        }
+    }
+
+    MaterialTheme(colorScheme = darkColorScheme(primary = palette.accent, secondary = palette.accentSecondary, background = palette.backgroundTop, surface = palette.panel, onSurface = palette.text, onSurfaceVariant = palette.muted)) {
+    if (showThemePicker) {
+        AlertDialog(
+            onDismissRequest = { showThemePicker = false },
+            title = { Text("Choisir une ambiance") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DeckThemes.all.forEach { option ->
+                        val selected = option.id == themeId
+                        Surface(onClick = {
+                            themeId = option.id
+                            DeckData.setTheme(context, option.id)
+                            scope.launch { runCatching { DeckWidget().updateAll(context); NavDeckWidget().updateAll(context) } }
+                            showThemePicker = false
+                        }, color = option.panel, shape = RoundedCornerShape(16.dp),
+                            border = androidx.compose.foundation.BorderStroke(if (selected) 2.dp else 1.dp, if (selected) option.accent else option.border)) {
+                            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(option.name, color = option.accent, fontWeight = FontWeight.ExtraBold)
+                                    Text(option.description, color = option.muted, style = MaterialTheme.typography.bodySmall)
+                                }
+                                if (selected) Text("✓", color = option.accent, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showThemePicker = false }) { Text("Fermer") } }
+        )
+    }
     }
 
     assignMusicSlot?.takeIf { it > 0 }?.let { slot ->
@@ -265,6 +326,31 @@ fun DeckApp() {
             DeckData.saveNavSlots(context, navSlots.map { if (it.index == slot) it.copy(destinationId = item.id) else it })
             placingDestination = null; reload()
         })
+    }
+
+    restoreUri?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { restoreUri = null },
+            title = { Text("Restaurer une sauvegarde ?") },
+            text = { Text("Les bibliothèques et réglages actuels seront remplacés par ceux de l'archive. Une copie de sécurité est créée avant la restauration.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching {
+                        val input = requireNotNull(context.contentResolver.openInputStream(uri)) { "Impossible de lire le fichier." }
+                        input.use { BackupManager.restore(context, it) }
+                    }.onSuccess {
+                        restoreUri = null
+                        themeId = DeckData.theme(context)
+                        reload()
+                        Toast.makeText(context, "Sauvegarde restaurée.", Toast.LENGTH_LONG).show()
+                    }.onFailure {
+                        restoreUri = null
+                        Toast.makeText(context, "Échec de la restauration : ${it.message}", Toast.LENGTH_LONG).show()
+                    }
+                }) { Text("Restaurer") }
+            },
+            dismissButton = { TextButton(onClick = { restoreUri = null }) { Text("Annuler") } }
+        )
     }
 
     if (addingPlaylist || editingPlaylist != null) {
@@ -319,18 +405,25 @@ private fun SlotGrid(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DeckTile(number: Int, title: String, imagePath: String, accent: Color, modifier: Modifier, onTap: () -> Unit, onLong: () -> Unit) {
+    val palette = LocalDeckPalette.current
     val bitmap = remember(imagePath) { if (imagePath.isNotBlank()) runCatching { BitmapFactory.decodeFile(imagePath)?.asImageBitmap() }.getOrNull() else null }
     Box(
-        modifier.clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(accent.copy(alpha = .98f), accent.copy(alpha = .64f), Color(0xFF17191E))))
-            .border(1.dp, Color.White.copy(alpha = .13f), RoundedCornerShape(22.dp))
+        modifier.shadow(14.dp, RoundedCornerShape(22.dp), ambientColor = accent.copy(alpha = .16f), spotColor = accent.copy(alpha = .22f))
+            .clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(accent.copy(alpha = .96f), accent.copy(alpha = .55f), palette.panel)))
+            .border(1.dp, accent.copy(alpha = .42f), RoundedCornerShape(22.dp))
             .combinedClickable(onClick = onTap, onLongClick = onLong)
     ) {
         if (bitmap != null) Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .05f), Color.Black.copy(alpha = .72f)))))
-        Text(number.toString().padStart(2, '0'), color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.TopStart).padding(10.dp).background(Color(0xB814171C), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 5.dp))
-        Text(title, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 2, modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 12.dp, vertical = 13.dp))
-        if (title.startsWith("Ajouter")) Text("+", color = Color.White.copy(alpha = .9f), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.align(Alignment.Center))
+        // Fine crystal-like sheen: a soft diagonal reflection that leaves the cover readable.
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(
+            Color.White.copy(alpha = .24f), Color.White.copy(alpha = .08f),
+            Color.Transparent, Color.Transparent
+        ))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .04f), Color.Black.copy(alpha = .72f)))))
+        Text(number.toString().padStart(2, '0'), color = palette.text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.TopStart).padding(10.dp).background(palette.panel.copy(alpha = .82f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 5.dp))
+        Text(title, color = palette.text, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 2, modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 12.dp, vertical = 13.dp))
+        if (title.startsWith("Ajouter")) Text("+", color = palette.accent.copy(alpha = .95f), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.align(Alignment.Center))
     }
 }
 
@@ -339,16 +432,17 @@ private fun MusicLibraryScreen(
     items: List<Playlist>, sort: String, onSort: (String) -> Unit,
     onBack: () -> Unit, onAdd: () -> Unit, onEdit: (Playlist) -> Unit, onAssign: (Playlist) -> Unit, onPin: (Playlist) -> Unit
 ) {
+    val palette = LocalDeckPalette.current
     val ordered = when (sort) {
         "plays" -> items.sortedByDescending { it.plays }
         "az" -> items.sortedBy { it.name.lowercase() }
         "added" -> items.sortedByDescending { it.addedAt }
         else -> items.sortedByDescending { it.lastPlayedAt }
     }
-    Column(Modifier.fillMaxSize().background(Color(0xFF151B22)).padding(16.dp)) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(palette.backgroundTop, palette.backgroundBottom))).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("‹ Retour") }
-            Text("Bibliothèque musicale", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Bibliothèque musicale", color = palette.text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             Button(onClick = onAdd) { Text("+ Ajouter") }
         }
@@ -375,14 +469,15 @@ private fun DestinationLibraryScreen(
     items: List<Destination>, onBack: () -> Unit, onAdd: () -> Unit,
     onEdit: (Destination) -> Unit, onAssign: (Destination) -> Unit, onPin: (Destination) -> Unit
 ) {
-    Column(Modifier.fillMaxSize().background(Color(0xFF19191F)).padding(16.dp)) {
+    val palette = LocalDeckPalette.current
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(palette.backgroundTop, palette.backgroundBottom))).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("‹ Retour") }
-            Text("Bibliothèque GPS", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Bibliothèque GPS", color = palette.text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             Button(onClick = onAdd) { Text("+ Ajouter") }
         }
-        Text("Les destinations restent ici même quand tu les retires des huit touches.", color = Color(0xFFB8C0C7), style = MaterialTheme.typography.bodySmall)
+        Text("Les destinations restent ici même quand tu les retires des huit touches.", color = palette.muted, style = MaterialTheme.typography.bodySmall)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) {
             items(items.sortedBy { it.name.lowercase() }, key = { it.id }) { item ->
                 val subtitle = listOf(item.address.takeIf { it.isNotBlank() }, item.abrpLink.takeIf { it.isNotBlank() }?.let { "Lien ABRP enregistré" }).filterNotNull().joinToString(" · ")
@@ -395,15 +490,16 @@ private fun DestinationLibraryScreen(
 
 @Composable
 private fun LibraryCard(title: String, subtitle: String, imagePath: String, onEdit: () -> Unit, onAssign: () -> Unit, onPin: () -> Unit) {
+    val palette = LocalDeckPalette.current
     val bitmap = remember(imagePath) { if (imagePath.isNotBlank()) runCatching { BitmapFactory.decodeFile(imagePath)?.asImageBitmap() }.getOrNull() else null }
-    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF26313A)), modifier = Modifier.fillMaxWidth()) {
+    Card(colors = CardDefaults.cardColors(containerColor = palette.panelRaised), modifier = Modifier.fillMaxWidth().border(1.dp, palette.border.copy(alpha = .75f), RoundedCornerShape(12.dp))) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.size(62.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF3B4B54))) {
+            Box(Modifier.size(62.dp).clip(RoundedCornerShape(12.dp)).background(palette.panel)) {
                 if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
             Column(Modifier.weight(1f)) {
-                Text(title, color = Color.White, fontWeight = FontWeight.Bold)
-                if (subtitle.isNotBlank()) Text(subtitle, color = Color(0xFFB8C0C7), maxLines = 2, style = MaterialTheme.typography.bodySmall)
+                Text(title, color = palette.text, fontWeight = FontWeight.Bold)
+                if (subtitle.isNotBlank()) Text(subtitle, color = palette.muted, maxLines = 2, style = MaterialTheme.typography.bodySmall)
             }
             Column(horizontalAlignment = Alignment.End) {
                 TextButton(onClick = onAssign) { Text("Placer") }
