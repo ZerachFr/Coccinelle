@@ -13,7 +13,9 @@ data class Playlist(
     val imagePath: String = "",
     val addedAt: Long = System.currentTimeMillis(),
     val lastPlayedAt: Long = 0,
-    val plays: Int = 0
+    val plays: Int = 0,
+    val audioType: String = "youtube",
+    val localAudioPath: String = ""
 )
 
 data class MusicSlot(val index: Int, val playlistId: String = "")
@@ -46,7 +48,8 @@ object DeckData {
             Playlist(
                 id = o.getString("id"), name = o.optString("name"), videoId = o.optString("videoId"),
                 imagePath = o.optString("imagePath"), addedAt = o.optLong("addedAt"),
-                lastPlayedAt = o.optLong("lastPlayedAt"), plays = o.optInt("plays")
+                lastPlayedAt = o.optLong("lastPlayedAt"), plays = o.optInt("plays"),
+                audioType = o.optString("audioType", "youtube"), localAudioPath = o.optString("localAudioPath")
             )
         }.getOrNull()
     }
@@ -72,7 +75,7 @@ object DeckData {
     }
 
     fun savePlaylists(c: Context, items: List<Playlist>) = writeArray(c, PLAYLISTS, JSONArray().apply {
-        items.forEach { p -> put(JSONObject().put("id", p.id).put("name", p.name).put("videoId", p.videoId).put("imagePath", p.imagePath).put("addedAt", p.addedAt).put("lastPlayedAt", p.lastPlayedAt).put("plays", p.plays)) }
+        items.forEach { p -> put(JSONObject().put("id", p.id).put("name", p.name).put("videoId", p.videoId).put("imagePath", p.imagePath).put("addedAt", p.addedAt).put("lastPlayedAt", p.lastPlayedAt).put("plays", p.plays).put("audioType", p.audioType).put("localAudioPath", p.localAudioPath)) }
     })
 
     fun saveMusicSlots(c: Context, items: List<MusicSlot>) = writeArray(c, MUSIC_SLOTS, JSONArray().apply {
