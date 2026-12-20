@@ -1,0 +1,1717 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Deck — Musique & Navigation</title>
+<meta name="description" content="Console personnelle Musique et Navigation."><meta name="theme-color" content="#19234a"><link rel="manifest" href="manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="claude:search" content="Tableau de bord pour téléphone à deux pages qu'on fait glisser : un chargeur de CD à 8 touches pour lancer ses listes de lecture YouTube Music, et une page de 8 destinations pour lancer le guidage dans Google Maps, Waze ou ABRP. Appui court pour lancer, appui long pour régler la touche (liste, adresse, image). Style verre et reflets, bleu pour la musique et violet pour la navigation, thèmes clair et sombre.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* Layout: a car head unit with two swipeable pages. Top row: page tabs + LCD readout. Page 1 (blue) is the CD changer (8 glass keys, or a playlist list). Page 2 (violet) is the navigation deck (8 destination keys). Long press on a key opens a bottom sheet to set it. */
+  :root {
+    --bg: #e9ecf6;
+    --glow-a: rgba(120, 140, 255, 0.40);
+    --glow-b: rgba(110, 215, 240, 0.34);
+    --nav-bg: #dccdf6;
+    --nav-glow-a: rgba(140, 80, 255, 0.55);
+    --nav-glow-b: rgba(225, 100, 225, 0.38);
+    --glass: rgba(255, 255, 255, 0.58);
+    --glass-border: rgba(255, 255, 255, 0.78);
+    --glass-hi: rgba(255, 255, 255, 0.95);
+    --gloss: rgba(255, 255, 255, 0.6);
+    --key-shadow: 0 12px 26px -12px rgba(40, 55, 130, 0.42), 0 2px 6px rgba(40, 55, 130, 0.12);
+    --sheet-bg: rgba(246, 247, 253, 0.93);
+    --fg: #14172b;
+    --muted: #55597a;
+    --accent: #2f3fb8;
+    --accent-fg: #ffffff;
+    --line: rgba(20, 23, 43, 0.14);
+    --danger: #b3261e;
+    --lcd-bg: #d8e0f3;
+    --lcd-fg: #1c2a78;
+    --lcd-border: rgba(20, 23, 43, 0.16);
+    --lcd-glow: transparent;
+    --cd-1: #7384ff;
+    --cd-2: #b895ff;
+    --cd-3: #62cbee;
+    --cd-4: #eaa0de;
+    --nav-1: #9a6cff;
+    --nav-2: #7a45e0;
+    --nav-3: #4a23a8;
+    --disc-shadow: rgba(30, 40, 100, 0.35);
+    --font-display: "Chakra Petch", "Arial Narrow", Arial, sans-serif;
+    --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  /* violet theme for the navigation page, applied through the .theme-nav class */
+  .theme-nav {
+    --accent: #6a35d3;
+    --accent-fg: #ffffff;
+    --muted: #5f5683;
+    --line: rgba(40, 20, 90, 0.16);
+    --lcd-bg: #e0d6f5;
+    --lcd-fg: #3b1f8f;
+    --lcd-border: rgba(40, 20, 90, 0.16);
+    --key-shadow: 0 12px 26px -12px rgba(80, 40, 160, 0.42), 0 2px 6px rgba(80, 40, 160, 0.12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0a0d1e;
+      --glow-a: rgba(90, 100, 255, 0.34);
+      --glow-b: rgba(40, 200, 220, 0.2);
+      --nav-bg: #120a27;
+      --nav-glow-a: rgba(140, 80, 255, 0.38);
+      --nav-glow-b: rgba(210, 70, 200, 0.2);
+      --glass: rgba(30, 36, 74, 0.5);
+      --glass-border: rgba(255, 255, 255, 0.15);
+      --glass-hi: rgba(255, 255, 255, 0.22);
+      --gloss: rgba(255, 255, 255, 0.12);
+      --key-shadow: 0 16px 30px -14px rgba(0, 0, 0, 0.75), 0 2px 6px rgba(0, 0, 0, 0.4);
+      --sheet-bg: rgba(17, 21, 46, 0.92);
+      --fg: #eceefa;
+      --muted: #a0a6cc;
+      --accent: #8a97ff;
+      --accent-fg: #0a0d1e;
+      --line: rgba(255, 255, 255, 0.15);
+      --danger: #ff8a80;
+      --lcd-bg: #060917;
+      --lcd-fg: #aebbff;
+      --lcd-border: rgba(255, 255, 255, 0.1);
+      --lcd-glow: rgba(138, 151, 255, 0.7);
+      --cd-1: #3a47b8;
+      --cd-2: #6a3fb0;
+      --cd-3: #1f7f9a;
+      --cd-4: #8a3d94;
+      --nav-1: #6a3fd0;
+      --nav-2: #4a2a9c;
+      --nav-3: #24124f;
+      --disc-shadow: rgba(0, 0, 0, 0.6);
+      color-scheme: dark;
+    }
+    :root:not([data-theme="light"]) .theme-nav {
+      --accent: #b79bff;
+      --accent-fg: #150a2b;
+      --muted: #b2a6d6;
+      --line: rgba(255, 255, 255, 0.15);
+      --lcd-bg: #0b0618;
+      --lcd-fg: #cdbcff;
+      --lcd-border: rgba(255, 255, 255, 0.1);
+      --lcd-glow: rgba(183, 155, 255, 0.7);
+      --key-shadow: 0 16px 30px -14px rgba(0, 0, 0, 0.75), 0 2px 6px rgba(0, 0, 0, 0.4);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0a0d1e;
+    --glow-a: rgba(90, 100, 255, 0.34);
+    --glow-b: rgba(40, 200, 220, 0.2);
+    --nav-bg: #120a27;
+    --nav-glow-a: rgba(140, 80, 255, 0.38);
+    --nav-glow-b: rgba(210, 70, 200, 0.2);
+    --glass: rgba(30, 36, 74, 0.5);
+    --glass-border: rgba(255, 255, 255, 0.15);
+    --glass-hi: rgba(255, 255, 255, 0.22);
+    --gloss: rgba(255, 255, 255, 0.12);
+    --key-shadow: 0 16px 30px -14px rgba(0, 0, 0, 0.75), 0 2px 6px rgba(0, 0, 0, 0.4);
+    --sheet-bg: rgba(17, 21, 46, 0.92);
+    --fg: #eceefa;
+    --muted: #a0a6cc;
+    --accent: #8a97ff;
+    --accent-fg: #0a0d1e;
+    --line: rgba(255, 255, 255, 0.15);
+    --danger: #ff8a80;
+    --lcd-bg: #060917;
+    --lcd-fg: #aebbff;
+    --lcd-border: rgba(255, 255, 255, 0.1);
+    --lcd-glow: rgba(138, 151, 255, 0.7);
+    --cd-1: #3a47b8;
+    --cd-2: #6a3fb0;
+    --cd-3: #1f7f9a;
+    --cd-4: #8a3d94;
+      --nav-1: #6a3fd0;
+      --nav-2: #4a2a9c;
+      --nav-3: #24124f;
+    --disc-shadow: rgba(0, 0, 0, 0.6);
+    color-scheme: dark;
+  }
+  :root[data-theme="dark"] .theme-nav {
+    --accent: #b79bff;
+    --accent-fg: #150a2b;
+    --muted: #b2a6d6;
+    --line: rgba(255, 255, 255, 0.15);
+    --lcd-bg: #0b0618;
+    --lcd-fg: #cdbcff;
+    --lcd-border: rgba(255, 255, 255, 0.1);
+    --lcd-glow: rgba(183, 155, 255, 0.7);
+    --key-shadow: 0 16px 30px -14px rgba(0, 0, 0, 0.75), 0 2px 6px rgba(0, 0, 0, 0.4);
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.5;
+    padding-block: 8px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    overflow: hidden;
+  }
+  body::before, body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+  body::before {
+    background:
+      radial-gradient(70% 45% at 12% 0%, var(--glow-a), transparent 70%),
+      radial-gradient(60% 45% at 100% 100%, var(--glow-b), transparent 70%);
+  }
+  body::after {
+    background:
+      radial-gradient(70% 45% at 88% 0%, var(--nav-glow-a), transparent 70%),
+      radial-gradient(60% 45% at 0% 100%, var(--nav-glow-b), transparent 70%),
+      var(--nav-bg);
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+  body[data-page="nav"]::after { opacity: 1; }
+
+  main { max-width: 520px; height: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+  @media (orientation: landscape) { main { max-width: 900px; } }
+
+  button, select, input { font: inherit; color: inherit; }
+  button:focus-visible, select:focus-visible, input:focus-visible, .slot:focus-visible, .tile:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* ---------- top row ---------- */
+  .chrome { display: flex; align-items: center; gap: 8px; flex: none; }
+  .seg {
+    flex: none;
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    box-shadow: inset 0 1px 0 var(--glass-hi);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    backdrop-filter: blur(14px) saturate(1.4);
+  }
+  .seg button {
+    min-height: 38px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 0.9375rem;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+  }
+  .seg button[aria-selected="true"] {
+    background: var(--accent);
+    color: var(--accent-fg);
+    box-shadow: 0 6px 14px -6px var(--accent);
+  }
+  .display {
+    flex: 1;
+    min-width: 0;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    border-radius: 12px;
+    background: var(--lcd-bg);
+    color: var(--lcd-fg);
+    border: 1px solid var(--lcd-border);
+    box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.35);
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 0.875rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-shadow: 0 0 8px var(--lcd-glow);
+  }
+  .display span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+  /* ---------- pager ---------- */
+  .pager {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    margin-inline: -4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .pager::-webkit-scrollbar { display: none; }
+  .page {
+    flex: 0 0 100%;
+    min-width: 0;
+    min-height: 0;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 4px 4px 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .view-cd { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+  .deck {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (orientation: landscape) {
+    .deck { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  }
+  .foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .caption { flex: 1; min-width: 0; margin: 0; text-align: center; font-size: 0.75rem; color: var(--muted); }
+  .foot .caption { text-align: left; }
+  .mini { min-height: 38px; padding: 4px 16px; }
+
+  /* ---------- keys ---------- */
+  .slot {
+    position: relative;
+    container-type: size;
+    display: block;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border-radius: 22px;
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--key-shadow), inset 0 1px 0 var(--glass-hi);
+    color: #fff;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+    transition: transform 0.14s ease, box-shadow 0.14s ease;
+  }
+  .slot.empty { color: var(--muted); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); }
+  .slot::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    background: linear-gradient(158deg, var(--gloss) 0%, transparent 38%);
+    opacity: 0.55;
+    pointer-events: none;
+  }
+  .slot:active { transform: scale(0.97); }
+  .slot.loading { pointer-events: none; }
+
+  .bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
+  .bg.cd {
+    background:
+      repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.11) 0 1.5px, transparent 1.5px 7px),
+      conic-gradient(from 25deg at 50% 50%, var(--cd-1), var(--cd-2), var(--cd-3), var(--cd-4), var(--cd-1), var(--cd-3), var(--cd-2), var(--cd-1));
+  }
+  .bg.nav {
+    background:
+      linear-gradient(rgba(255, 255, 255, 0.11) 1px, transparent 1px) 0 0 / 30px 30px,
+      linear-gradient(90deg, rgba(255, 255, 255, 0.11) 1px, transparent 1px) 0 0 / 30px 30px,
+      radial-gradient(90% 70% at 22% 12%, var(--nav-1), transparent 72%),
+      linear-gradient(150deg, var(--nav-2), var(--nav-3));
+  }
+  .scrim {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(to top, rgba(8, 10, 28, 0.82) 0%, rgba(8, 10, 28, 0.4) 30%, transparent 56%),
+      linear-gradient(to bottom, rgba(8, 10, 28, 0.3), transparent 26%);
+    pointer-events: none;
+  }
+
+  .num, .led, .chip {
+    position: absolute;
+    top: 10px;
+    z-index: 2;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    background: rgba(8, 10, 28, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    color: #fff;
+  }
+  .num {
+    left: 10px;
+    min-width: 30px;
+    padding: 0 10px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1rem;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .slot.empty .num {
+    background: none;
+    border-color: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    color: var(--muted);
+    font-size: 1.25rem;
+  }
+  .led { right: 10px; width: 30px; }
+  .led::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 8px 2px rgba(255, 255, 255, 0.85);
+  }
+  .chip {
+    right: 10px;
+    padding: 0 11px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 0.75rem;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+  .sname {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    padding: 0 14px 12px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(1.05rem, 9.5cqw, 1.5rem);
+    line-height: 1.12;
+    color: #fff;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .slot.empty .sname { text-shadow: none; color: var(--muted); font-weight: 500; text-align: center; padding-bottom: 14px; }
+  @container (max-height: 110px) { .sname { -webkit-line-clamp: 1; } }
+  .ghost {
+    position: absolute;
+    inset: 44px 12px 12px;
+    border: 2px dashed var(--line);
+    border-radius: 16px;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+  }
+  .ghost svg { width: min(30cqw, 30cqh); height: min(30cqw, 30cqh); margin-bottom: 18px; }
+
+  /* square preview of a key, inside the config sheets */
+  .pv {
+    display: block;
+    position: relative;
+    flex: none;
+    width: 112px;
+    height: 112px;
+    border-radius: 20px;
+    overflow: hidden;
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--key-shadow);
+  }
+
+  /* ---------- list view ---------- */
+  .view-list { width: 100%; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  .view-list header h1 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.75rem;
+    line-height: 1.15;
+    letter-spacing: 0.01em;
+    margin: 0 0 6px;
+    text-wrap: balance;
+  }
+  .view-list header p { margin: 0; color: var(--muted); }
+  .back { align-self: flex-start; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  .sort { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .sort label { font-size: 0.875rem; color: var(--muted); }
+
+  select, input[type="text"], input[type="url"] {
+    min-height: 44px;
+    padding: 8px 12px;
+    background: var(--glass);
+    color: var(--fg);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .btn {
+    min-height: 44px;
+    padding: 8px 18px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--glass);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  .btn.danger { color: var(--danger); border-color: var(--danger); }
+  .btn[disabled] { opacity: 0.55; cursor: default; }
+
+  .panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    border-radius: 18px;
+    box-shadow: var(--key-shadow), inset 0 1px 0 var(--glass-hi);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    backdrop-filter: blur(16px) saturate(1.4);
+  }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 0.875rem; font-weight: 500; }
+  .field input { width: 100%; }
+  .help { margin: 0; font-size: 0.8125rem; color: var(--muted); }
+  .form-error { margin: 0; font-size: 0.875rem; color: var(--danger); }
+  .form-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  .lists { display: flex; flex-direction: column; gap: 12px; list-style: none; margin: 0; padding: 0; }
+  .row { display: flex; gap: 8px; align-items: stretch; }
+  .tile {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 104px;
+    padding: 14px 16px;
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    border-radius: 18px;
+    box-shadow: var(--key-shadow), inset 0 1px 0 var(--glass-hi);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    backdrop-filter: blur(16px) saturate(1.4);
+    color: inherit;
+    text-decoration: none;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.12s ease;
+  }
+  .tile::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(158deg, var(--gloss) 0%, transparent 40%);
+    pointer-events: none;
+  }
+  .tile:active { transform: scale(0.98); }
+  .play {
+    position: relative;
+    flex: none;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: linear-gradient(145deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #000));
+    color: var(--accent-fg);
+    display: grid;
+    place-items: center;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 6px 12px -6px var(--accent);
+  }
+  .play svg { width: 24px; height: 24px; margin-left: 3px; }
+  .text { position: relative; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .label { font-size: 0.8125rem; color: var(--muted); }
+  .name { font-family: var(--font-display); font-weight: 700; font-size: 1.45rem; line-height: 1.2; overflow-wrap: anywhere; }
+  .del {
+    flex: none;
+    min-width: 48px;
+    padding: 0 12px;
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    border-radius: 18px;
+    color: var(--muted);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .del svg { width: 20px; height: 20px; }
+  .del.confirm { color: var(--danger); border-color: var(--danger); }
+  .status {
+    margin: 0;
+    padding: 24px 16px;
+    text-align: center;
+    color: var(--muted);
+    border: 1px dashed var(--line);
+    border-radius: 18px;
+  }
+  .hint { font-size: 0.875rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; margin: 0; }
+  .hint strong { color: var(--fg); font-weight: 600; }
+
+  /* ---------- config sheets ---------- */
+  .sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+    background: rgba(8, 10, 28, 0.5);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+  .sheet {
+    width: min(520px, 100%);
+    max-height: 100%;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+    background: var(--sheet-bg);
+    color: var(--fg);
+    border: 1px solid var(--glass-border);
+    border-bottom: 0;
+    border-radius: 26px 26px 0 0;
+    box-shadow: 0 -20px 50px -20px rgba(0, 0, 0, 0.5), inset 0 1px 0 var(--glass-hi);
+    -webkit-backdrop-filter: blur(26px) saturate(1.5);
+    backdrop-filter: blur(26px) saturate(1.5);
+  }
+  .sheet:focus { outline: none; }
+  .sheet h2 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 1.4rem; letter-spacing: 0.02em; }
+  .sheet h3 { margin: 0 0 8px; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .pl-options { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+  .pl-opt {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 52px;
+    padding: 8px 12px;
+    text-align: left;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: transparent;
+    cursor: pointer;
+  }
+  .pl-opt[aria-checked="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .pl-opt .dot { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--muted); }
+  .pl-opt[aria-checked="true"] .dot { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 45%, transparent 50%); }
+  .pl-opt .pn { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .pl-opt .pm { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--muted); }
+  .new-fields { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+  .stack { display: flex; flex-direction: column; gap: 12px; }
+  .img-row { display: flex; align-items: center; gap: 16px; }
+  .img-actions { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; min-width: 0; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .slot, .tile, body::after { transition: none; }
+  }
+</style>
+
+<main id="app">
+  <header id="chrome" class="chrome">
+    <div class="seg" role="tablist" aria-label="Pages">
+      <button type="button" role="tab" id="tab-music" aria-controls="page-music" aria-selected="true">Musique</button>
+      <button type="button" role="tab" id="tab-nav" aria-controls="page-nav" aria-selected="false">Navigation</button>
+    </div>
+    <button type="button" id="theme-toggle" class="btn mini" aria-label="Changer le thème">◐</button><div class="display" id="display" aria-live="polite"><span id="display-text">Chargement…</span></div>
+  </header>
+
+  <div id="pager" class="pager">
+    <section id="page-music" class="page" role="tabpanel" aria-labelledby="tab-music">
+      <section id="view-cd" class="view-cd">
+        <div id="deck" class="deck"></div>
+        <div class="foot">
+          <p id="caption" class="caption">Appui court : lancer · appui long : régler</p>
+          <button type="button" id="to-list" class="btn mini">Liste</button>
+        </div>
+      </section>
+
+      <section id="view-list" class="view-list" hidden>
+        <button type="button" id="to-cd" class="btn mini back">← Chargeur</button>
+        <header>
+          <h1>Mes listes YouTube Music</h1>
+          <p>Un tap sur une liste la lance dans l'appli.</p>
+        </header>
+
+        <div class="toolbar">
+          <div class="sort">
+            <label for="sort">Trier</label>
+            <select id="sort">
+              <option value="recent">Dernière écoute</option>
+              <option value="plays">Plus écoutées</option>
+              <option value="az">A → Z</option>
+              <option value="added">Ajoutées récemment</option>
+            </select>
+          </div>
+          <button type="button" id="add-toggle" class="btn primary" aria-expanded="false" aria-controls="add-form" disabled>Ajouter</button>
+        </div>
+
+        <form id="add-form" class="panel" hidden novalidate>
+          <div class="field">
+            <label for="url">Lien de la liste</label>
+            <input id="url" type="url" inputmode="url" autocomplete="off" placeholder="https://music.youtube.com/playlist?list=…">
+            <p class="help">Dans YouTube Music : ouvre la liste, Partager, Copier le lien. Un lien de la forme watch?v=…&amp;list=… (copié sur ordinateur pendant la lecture) enregistre aussi un titre de départ.</p>
+          </div>
+          <div class="field">
+            <label for="name">Nom affiché</label>
+            <input id="name" type="text" autocomplete="off" maxlength="80" placeholder="2026S02 Japon">
+          </div>
+          <p id="form-error" class="form-error" role="alert" hidden></p>
+          <div class="form-actions">
+            <button type="submit" id="save" class="btn primary">Enregistrer</button>
+            <button type="button" id="cancel" class="btn">Annuler</button>
+          </div>
+        </form>
+
+        <ul id="lists" class="lists"></ul>
+        <p id="status" class="status">Chargement de tes listes…</p>
+
+        <p class="hint"><strong>Sur l'écran d'accueil :</strong> dans Chrome, ouvre cette page, puis menu ⋮ → « Ajouter à l'écran d'accueil ».</p>
+      </section>
+    </section>
+
+    <section id="page-nav" class="page theme-nav" role="tabpanel" aria-labelledby="tab-nav">
+      <div class="view-cd">
+        <div id="nav-deck" class="deck"></div>
+        <div class="foot">
+          <p id="nav-caption" class="caption" style="text-align:center">Appui court : guider · appui long : régler</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div id="sheet" class="sheet-backdrop" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1">
+    <h2 id="sheet-title">Disque 1</h2>
+
+    <section>
+      <h3>Liste de lecture</h3>
+      <div id="pl-options" class="pl-options" role="radiogroup" aria-label="Liste de lecture"></div>
+      <button type="button" id="new-toggle" class="btn" aria-expanded="false">Nouvelle liste…</button>
+      <div id="new-fields" class="new-fields" hidden>
+        <div class="field">
+          <label for="n-url">Lien de la liste</label>
+          <input id="n-url" type="url" inputmode="url" autocomplete="off" placeholder="https://music.youtube.com/playlist?list=…">
+          <p class="help">Dans YouTube Music : ouvre la liste, Partager, Copier le lien. Un lien watch?v=…&amp;list=… enregistre aussi un titre de départ.</p>
+        </div>
+        <div class="field">
+          <label for="n-name">Nom affiché</label>
+          <input id="n-name" type="text" autocomplete="off" maxlength="80" placeholder="2026S02 Japon">
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h3>Image du disque</h3>
+      <p class="help">L'image remplit toute la touche (recadrée au carré).</p>
+      <div class="img-row">
+        <div id="img-prev"></div>
+        <div class="img-actions">
+          <button type="button" id="img-btn" class="btn">Choisir une image</button>
+          <button type="button" id="img-clear" class="btn" hidden>Retirer l'image</button>
+        </div>
+      </div>
+      <input type="file" id="img-file" class="visually-hidden" accept="image/*" tabindex="-1" aria-hidden="true">
+    </section>
+
+    <p id="sheet-error" class="form-error" role="alert" hidden></p>
+    <div class="form-actions">
+      <button type="button" id="sheet-save" class="btn primary">Enregistrer</button>
+      <button type="button" id="sheet-cancel" class="btn">Annuler</button>
+      <button type="button" id="sheet-clear" class="btn danger" hidden>Vider le disque</button>
+    </div>
+  </div>
+</div>
+
+<div id="nsheet" class="sheet-backdrop theme-nav" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="nsheet-title" tabindex="-1">
+    <h2 id="nsheet-title">Destination 1</h2>
+
+    <div class="stack">
+      <div class="field">
+        <label for="nv-name">Nom</label>
+        <input id="nv-name" type="text" autocomplete="off" maxlength="40" placeholder="Maison">
+      </div>
+    </div>
+
+    <section>
+      <h3>Application de guidage</h3>
+      <div id="app-options" class="pl-options" role="radiogroup" aria-label="Application de guidage"></div>
+    </section>
+
+    <div id="fld-addr" class="field">
+      <label for="nv-addr">Adresse ou coordonnées</label>
+      <input id="nv-addr" type="text" autocomplete="off" maxlength="200" placeholder="12 rue de la Paix, 75002 Paris">
+      <p class="help">Tu peux aussi saisir des coordonnées, par exemple 48.8584, 2.2945.</p>
+    </div>
+    <div id="fld-link" class="field" hidden>
+      <label for="nv-link">Lien du trajet ABRP (facultatif sauf pour ABRP)</label>
+      <input id="nv-link" type="url" inputmode="url" autocomplete="off" placeholder="https://abetterrouteplanner.com/…">
+      <p class="help">Colle un lien de trajet ABRP (dans l'appli : Partager). L’adresse reste enregistrée séparément pour pouvoir changer d’application.</p>
+    </div>
+
+    <section>
+      <h3>Image</h3>
+      <p class="help">L'image remplit toute la touche (recadrée au carré).</p>
+      <div class="img-row">
+        <div id="nv-prev"></div>
+        <div class="img-actions">
+          <button type="button" id="nv-img-btn" class="btn">Choisir une image</button>
+          <button type="button" id="nv-img-clear" class="btn" hidden>Retirer l'image</button>
+        </div>
+      </div>
+      <input type="file" id="nv-img-file" class="visually-hidden" accept="image/*" tabindex="-1" aria-hidden="true">
+    </section>
+
+    <p id="nv-error" class="form-error" role="alert" hidden></p>
+    <div class="form-actions">
+      <button type="button" id="nv-save" class="btn primary">Enregistrer</button>
+      <button type="button" id="nv-cancel" class="btn">Annuler</button>
+      <button type="button" id="nv-clear" class="btn danger" hidden>Vider la touche</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+
+  var ID_RE = /^[A-Za-z0-9_-]{10,}$/;
+  var VID_RE = /^[A-Za-z0-9_-]{11}$/;
+  var IMG_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/;
+  var HOSTS = ["music.youtube.com", "www.youtube.com", "youtube.com", "m.youtube.com"];
+  var SLOT_COUNT = 8;
+  var APPS = {
+    maps: { label: "Google Maps", chip: "Maps", sub: "Adresse ou coordonnées" },
+    waze: { label: "Waze", chip: "Waze", sub: "Adresse ou coordonnées" },
+    abrp: { label: "ABRP", chip: "ABRP", sub: "Lien de trajet à coller" }
+  };
+  var rtf = new Intl.RelativeTimeFormat("fr", { numeric: "auto" });
+  var collator = new Intl.Collator("fr", { sensitivity: "base", numeric: true });
+  var reduceMotion = false;
+  try { reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+
+  /* ---------- elements ---------- */
+  var chrome = $("chrome"), pager = $("pager"), pageMusic = $("page-music"), pageNav = $("page-nav");
+  var tabMusic = $("tab-music"), tabNav = $("tab-nav"), displayText = $("display-text");
+  var listEl = $("lists"), statusEl = $("status"), sortEl = $("sort"), addBtn = $("add-toggle");
+  var form = $("add-form"), nameIn = $("name"), urlIn = $("url"), errEl = $("form-error");
+  var saveBtn = $("save"), cancelBtn = $("cancel");
+  var deck = $("deck"), caption = $("caption"), navDeck = $("nav-deck"), navCaption = $("nav-caption");
+  var viewCd = $("view-cd"), viewList = $("view-list"), toList = $("to-list"), toCd = $("to-cd");
+  var sheet = $("sheet"), sheetBox = sheet.querySelector(".sheet"), sTitle = $("sheet-title");
+  var plOpts = $("pl-options"), newToggle = $("new-toggle"), newFields = $("new-fields");
+  var nUrl = $("n-url"), nName = $("n-name"), imgPrev = $("img-prev"), imgBtn = $("img-btn");
+  var imgFile = $("img-file"), imgClear = $("img-clear"), sErr = $("sheet-error");
+  var sSave = $("sheet-save"), sCancel = $("sheet-cancel"), sClear = $("sheet-clear");
+  var nsheet = $("nsheet"), nsheetBox = nsheet.querySelector(".sheet"), nTitle = $("nsheet-title");
+  var nvName = $("nv-name"), nvAddr = $("nv-addr"), nvLink = $("nv-link"), appOpts = $("app-options");
+  var fldAddr = $("fld-addr"), fldLink = $("fld-link"), nvPrev = $("nv-prev");
+  var nvImgBtn = $("nv-img-btn"), nvImgFile = $("nv-img-file"), nvImgClear = $("nv-img-clear");
+  var nvErr = $("nv-error"), nvSave = $("nv-save"), nvCancel = $("nv-cancel"), nvClear = $("nv-clear");
+
+  /* ---------- state ---------- */
+  var col = null, slotsCol = null, navCol = null;
+  var items = [], slots = {}, navs = {};
+  var state = "loading"; // loading | slow | ready | nodb | error
+  var gotItems = false, gotSlots = false, gotNav = false;
+  var pendingDelete = null, deleteTimer = null;
+  var busy = {};
+  var draft = null, clearTimerId = null, clearArmed = false;
+  var ndraft = null, nClearTimerId = null, nClearArmed = false;
+  var lastDisc = 0, lastDiscName = "";
+
+  var SORTS = {
+    recent: function (a, b) { return (b.lastPlayedAt - a.lastPlayedAt) || (b.addedAt - a.addedAt); },
+    plays: function (a, b) { return (b.plays - a.plays) || (b.lastPlayedAt - a.lastPlayedAt) || (b.addedAt - a.addedAt); },
+    az: function (a, b) { return collator.compare(a.name, b.name); },
+    added: function (a, b) { return b.addedAt - a.addedAt; }
+  };
+
+  function store(key, val) { try { localStorage.setItem(key, val); } catch (e) {} }
+  function load(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+
+  var sortMode = SORTS[load("ytm-sort")] ? load("ytm-sort") : "recent";
+  sortEl.value = sortMode;
+  var mode = load("ytm-mode") === "list" ? "list" : "cd";
+  var pageIdx = load("ytm-page") === "nav" ? 1 : 0;
+
+  /* ---------- helpers ---------- */
+  function playUrl(it) {
+    return "https://music.youtube.com/watch?" + (it.videoId ? "v=" + encodeURIComponent(it.videoId) + "&" : "") + "list=" + encodeURIComponent(it.id);
+  }
+
+  function parseLink(text) {
+    var t = (text || "").trim();
+    if (!t) return null;
+    if (!/^https?:\/\//i.test(t)) t = "https://" + t;
+    var u;
+    try { u = new URL(t); } catch (e) { return null; }
+    if (HOSTS.indexOf(u.hostname) === -1) return null;
+    var id = u.searchParams.get("list");
+    if (!id || !ID_RE.test(id)) return null;
+    var v = u.searchParams.get("v");
+    return { id: id, videoId: v && VID_RE.test(v) ? v : "" };
+  }
+
+  function safeAbrp(text) {
+    var t = (text || "").trim();
+    if (!t) return null;
+    var u;
+    try { u = new URL(t); } catch (e) { return null; }
+    if (u.protocol !== "https:") return null;
+    var h = u.hostname.toLowerCase();
+    if (h !== "abetterrouteplanner.com" && !/\.abetterrouteplanner\.com$/.test(h)) return null;
+    return u.href;
+  }
+
+  function parseLL(text) {
+    var m = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(text || "");
+    if (!m) return null;
+    var la = parseFloat(m[1]), lo = parseFloat(m[2]);
+    if (la < -90 || la > 90 || lo < -180 || lo > 180) return null;
+    return m[1] + "," + m[2];
+  }
+
+  function navUrl(d) {
+    if (!d) return null;
+    if (d.app === "abrp") return safeAbrp(d.link);
+    var q = (d.address || "").trim();
+    if (!q) return null;
+    var ll = parseLL(q);
+    if (d.app === "waze") {
+      return ll ? "https://waze.com/ul?ll=" + encodeURIComponent(ll) + "&navigate=yes"
+                : "https://waze.com/ul?q=" + encodeURIComponent(q) + "&navigate=yes";
+    }
+    return "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(ll || q) + "&travelmode=driving&dir_action=navigate";
+  }
+
+  function ago(ts) {
+    var s = (ts - Date.now()) / 1000, a = Math.abs(s);
+    if (a < 60) return "à l'instant";
+    if (a < 3600) return rtf.format(Math.round(s / 60), "minute");
+    if (a < 86400) return rtf.format(Math.round(s / 3600), "hour");
+    if (a < 2592000) return rtf.format(Math.round(s / 86400), "day");
+    return rtf.format(Math.round(s / 2592000), "month");
+  }
+
+  function labelFor(it) {
+    var t = it.lastPlayedAt ? "Lancée " + ago(it.lastPlayedAt) : "Jamais lancée";
+    if (it.plays > 1) t += " · " + it.plays + " lancements";
+    if (it.videoId) t += " · lecture directe";
+    return t;
+  }
+
+  function buzz() { try { if (navigator.vibrate) navigator.vibrate(18); } catch (e) {} }
+
+  function findItem(id) {
+    for (var i = 0; i < items.length; i++) if (items[i].id === id) return items[i];
+    return null;
+  }
+
+  var PLAY_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5Z"/></svg>';
+  var TRASH_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
+  var PLUS_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+  var PIN_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 4.9 5.6 11.3 6.3 12.1a.9.9 0 0 0 1.4 0C13.4 20.3 19 13.9 19 9a7 7 0 0 0-7-7Zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5Z"/></svg>';
+
+  /* the face of a key: the picture, or a generated fill when there is none */
+  function makeBg(image, kind) {
+    var b = document.createElement("span");
+    var has = !!(image && IMG_RE.test(image));
+    b.className = "bg" + (has ? "" : " " + kind);
+    if (has) b.style.backgroundImage = 'url("' + image + '")';
+    return b;
+  }
+  function makeScrim() {
+    var sc = document.createElement("span");
+    sc.className = "scrim";
+    return sc;
+  }
+  function makeGhost() {
+    var g = document.createElement("span");
+    g.className = "ghost";
+    g.setAttribute("aria-hidden", "true");
+    g.innerHTML = PLUS_SVG;
+    return g;
+  }
+  function makePreview(image, kind) {
+    var w = document.createElement("span");
+    w.className = "pv";
+    w.setAttribute("aria-hidden", "true");
+    w.appendChild(makeBg(image, kind));
+    return w;
+  }
+
+  /* ---------- pages ---------- */
+  var target = null, targetTimer = null, raf = 0;
+
+  function currentIdx() {
+    var w = pager.clientWidth || 1;
+    return Math.max(0, Math.min(1, Math.round(pager.scrollLeft / w)));
+  }
+
+  function applyPage(i) {
+    pageIdx = i;
+    document.body.setAttribute("data-page", i ? "nav" : "music");
+    chrome.classList.toggle("theme-nav", i === 1);
+    tabMusic.setAttribute("aria-selected", i === 0 ? "true" : "false");
+    tabNav.setAttribute("aria-selected", i === 1 ? "true" : "false");
+    pageMusic.inert = i !== 0;
+    pageNav.inert = i !== 1;
+    store("ytm-page", i ? "nav" : "music");
+    renderLcd();
+  }
+
+  function goTo(i) {
+    target = i;
+    clearTimeout(targetTimer);
+    targetTimer = setTimeout(function () { target = null; }, 800);
+    applyPage(i);
+    pager.scrollTo({ left: i * pager.clientWidth, behavior: reduceMotion ? "auto" : "smooth" });
+  }
+
+  tabMusic.addEventListener("click", function () { goTo(0); });
+  tabNav.addEventListener("click", function () { goTo(1); });
+
+  pager.addEventListener("scroll", function () {
+    if (raf) return;
+    raf = requestAnimationFrame(function () {
+      raf = 0;
+      var i = currentIdx();
+      if (target !== null) { if (i === target) target = null; return; }
+      if (i !== pageIdx) applyPage(i);
+    });
+  }, { passive: true });
+
+  function snapToPage() { pager.scrollTo({ left: pageIdx * pager.clientWidth, behavior: "auto" }); }
+  window.addEventListener("resize", snapToPage);
+  window.addEventListener("load", snapToPage);
+
+  /* ---------- music mode ---------- */
+  function setMode(m) {
+    mode = m;
+    store("ytm-mode", m);
+    viewCd.hidden = m !== "cd";
+    viewList.hidden = m !== "list";
+    pageMusic.scrollTop = 0;
+    render();
+  }
+  toList.addEventListener("click", function () { setMode("list"); });
+  toCd.addEventListener("click", function () { setMode("cd"); });
+
+  function render() {
+    if (mode === "list") renderList(); else renderDeck();
+    renderNavDeck();
+    renderLcd();
+  }
+
+  /* LCD readout, depends on the visible page */
+  function renderLcd() {
+    var t = "";
+    if (state === "nodb") t = "Deck";
+    else if (state === "error") t = "Erreur";
+    else if (pageIdx === 1) {
+      if (!gotNav) t = state === "slow" ? "Pas de réponse" : "Chargement…";
+      else {
+        var best = 0;
+        for (var n = 1; n <= SLOT_COUNT; n++) if (navs[n] && navs[n].lastUsedAt > (best ? navs[best].lastUsedAt : 0)) best = n;
+        t = best ? "Dest. " + best + " · " + navs[best].name : "Choisis une destination";
+      }
+    } else if (!(gotItems && gotSlots)) {
+      t = state === "slow" ? "Pas de réponse" : "Chargement…";
+    } else if (mode === "list") {
+      t = items.length ? items.length + (items.length > 1 ? " listes" : " liste") : "Aucune liste";
+    } else {
+      t = lastDisc ? "Disc " + lastDisc + " · " + lastDiscName : "Choisis un disque";
+    }
+    displayText.textContent = t;
+  }
+
+  /* ---------- long press / tap ---------- */
+  function bindPress(el, onLong, onTap) {
+    var timer = null, fired = false, sx = 0, sy = 0;
+    function cancel() { clearTimeout(timer); timer = null; }
+    function fire() {
+      cancel();
+      if (fired) return;
+      fired = true;
+      setTimeout(function () { fired = false; }, 800);
+      buzz();
+      onLong();
+    }
+    el.addEventListener("pointerdown", function (e) {
+      fired = false;
+      sx = e.clientX; sy = e.clientY;
+      cancel();
+      timer = setTimeout(fire, 480);
+    });
+    el.addEventListener("pointermove", function (e) {
+      if (timer && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) cancel();
+    });
+    el.addEventListener("pointerup", cancel);
+    el.addEventListener("pointercancel", cancel);
+    el.addEventListener("pointerleave", cancel);
+    el.addEventListener("contextmenu", function (e) { e.preventDefault(); fire(); });
+    el.addEventListener("dragstart", function (e) { e.preventDefault(); });
+    el.addEventListener("click", function (e) {
+      if (fired) { e.preventDefault(); e.stopPropagation(); return; }
+      onTap();
+    });
+  }
+
+  /* ---------- played ---------- */
+  function played(it) {
+    if (!col || busy[it.id]) return;
+    busy[it.id] = true;
+    col.doc(it.id).update({ lastPlayedAt: Date.now(), plays: it.plays + 1 })
+      .catch(function () {})
+      .then(function () { busy[it.id] = false; });
+  }
+
+  /* ---------- CD changer ---------- */
+  function slotEl(n, it, image, isLast, loading) {
+    var assigned = !!it;
+    var el = document.createElement(assigned ? "a" : "button");
+    el.className = "slot" + (assigned ? "" : " empty") + (loading ? " loading" : "");
+    if (loading) {
+      el.setAttribute("aria-hidden", "true");
+    } else if (assigned) {
+      el.href = playUrl(it);
+      el.target = "_blank";
+      el.rel = "noopener noreferrer";
+      el.draggable = false;
+      el.setAttribute("aria-label", "Disque " + n + " : " + it.name + ". Appui long pour régler.");
+    } else {
+      el.type = "button";
+      el.setAttribute("aria-label", "Disque " + n + " libre. Toucher pour choisir une liste.");
+    }
+
+    if (assigned && !loading) { el.appendChild(makeBg(image, "cd")); el.appendChild(makeScrim()); }
+    else if (!loading) el.appendChild(makeGhost());
+
+    var num = document.createElement("span");
+    num.className = "num";
+    num.textContent = String(n);
+    el.appendChild(num);
+
+    if (isLast) {
+      var led = document.createElement("span");
+      led.className = "led";
+      led.setAttribute("title", "Dernier disque lancé");
+      el.appendChild(led);
+    }
+
+    var nm = document.createElement("span");
+    nm.className = "sname";
+    nm.textContent = loading ? "" : (assigned ? it.name : "Libre");
+    el.appendChild(nm);
+
+    if (!loading) {
+      bindPress(el, function () { openSheet(n); }, function () {
+        if (it) played(it); else openSheet(n);
+      });
+    }
+    return el;
+  }
+
+  function renderDeck() {
+    deck.textContent = "";
+    var ready = gotItems && gotSlots;
+    var lastN = 0, lastTs = 0, resolved = [];
+    for (var n = 1; n <= SLOT_COUNT; n++) {
+      var s = slots[n];
+      var it = ready && s ? findItem(s.playlistId) : null;
+      resolved[n] = it;
+      if (it && it.lastPlayedAt > lastTs) { lastTs = it.lastPlayedAt; lastN = n; }
+    }
+    for (var k = 1; k <= SLOT_COUNT; k++) {
+      deck.appendChild(slotEl(k, resolved[k], resolved[k] ? resolved[k].image : "", k === lastN, !ready));
+    }
+    lastDisc = lastN;
+    lastDiscName = lastN ? resolved[lastN].name : "";
+
+    
+    if (state === "error") caption.textContent = "Tes disques ne sont plus accessibles. Recharge la page.";
+    else if (!ready && state === "slow") caption.textContent = "Les disques s'afficheront dès que la connexion revient.";
+    else caption.textContent = "Appui court : lancer · appui long : régler";
+  }
+
+  /* ---------- navigation deck ---------- */
+  function navSlotEl(n, d, loading) {
+    var url = d ? navUrl(d) : null;
+    var el = document.createElement(url ? "a" : "button");
+    el.className = "slot" + (d ? "" : " empty") + (loading ? " loading" : "");
+    if (loading) {
+      el.setAttribute("aria-hidden", "true");
+    } else if (url) {
+      el.href = url;
+      el.target = "_blank";
+      el.rel = "noopener noreferrer";
+      el.draggable = false;
+      el.setAttribute("aria-label", "Destination " + n + " : " + d.name + ", avec " + APPS[d.app].label + ". Appui long pour régler.");
+    } else {
+      el.type = "button";
+      el.setAttribute("aria-label", d ? "Destination " + n + " : " + d.name + " est incomplète. Toucher pour la régler." : "Destination " + n + " libre. Toucher pour la régler.");
+    }
+
+    if (d && !loading) { el.appendChild(makeBg(d.image, "nav")); el.appendChild(makeScrim()); }
+    else if (!loading) el.appendChild(makeGhost());
+
+    var num = document.createElement("span");
+    num.className = "num";
+    num.textContent = String(n);
+    el.appendChild(num);
+
+    if (d) {
+      var chip = document.createElement("span");
+      chip.className = "chip";
+      chip.textContent = APPS[d.app].chip;
+      el.appendChild(chip);
+    }
+
+    var nm = document.createElement("span");
+    nm.className = "sname";
+    nm.textContent = loading ? "" : (d ? d.name : "Libre");
+    el.appendChild(nm);
+
+    if (!loading) {
+      bindPress(el, function () { openNavSheet(n); }, function () {
+        if (url) navUsed(n); else openNavSheet(n);
+      });
+    }
+    return el;
+  }
+
+  function renderNavDeck() {
+    navDeck.textContent = "";
+    for (var n = 1; n <= SLOT_COUNT; n++) navDeck.appendChild(navSlotEl(n, gotNav ? navs[n] : null, !gotNav));
+    
+    if (state === "error") navCaption.textContent = "Tes destinations ne sont plus accessibles. Recharge la page.";
+    else if (!gotNav && state === "slow") navCaption.textContent = "Les destinations s'afficheront dès que la connexion revient.";
+    else navCaption.textContent = "Appui court : guider · appui long : régler";
+  }
+
+  function navUsed(n) {
+    if (!navCol || busy["nav" + n]) return;
+    busy["nav" + n] = true;
+    navCol.doc(String(n)).update({ lastUsedAt: Date.now() })
+      .catch(function () {})
+      .then(function () { busy["nav" + n] = false; });
+  }
+
+  /* ---------- sheets: shared ---------- */
+  function toDisc(file) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onerror = reject;
+      fr.onload = function () {
+        var img = new Image();
+        img.onerror = reject;
+        img.onload = function () {
+          var side = Math.min(img.width, img.height);
+          if (!side) { reject(new Error("empty")); return; }
+          var c = document.createElement("canvas");
+          c.width = 512; c.height = 512;
+          c.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 512, 512);
+          var out = c.toDataURL("image/jpeg", 0.8);
+          if (out.length > 190000) out = c.toDataURL("image/jpeg", 0.6);
+          resolve(out);
+        };
+        img.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function closeSheet() { sheet.hidden = true; draft = null; disarmClear(); }
+  function closeNavSheet() { nsheet.hidden = true; ndraft = null; disarmNavClear(); }
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    if (!sheet.hidden) closeSheet();
+    if (!nsheet.hidden) closeNavSheet();
+  });
+  sheet.addEventListener("click", function (e) { if (e.target === sheet) closeSheet(); });
+  nsheet.addEventListener("click", function (e) { if (e.target === nsheet) closeNavSheet(); });
+
+  /* ---------- music sheet ---------- */
+  function sheetError(msg) { sErr.textContent = msg; sErr.hidden = false; }
+  function clearSheetError() { sErr.textContent = ""; sErr.hidden = true; }
+
+  function disarmClear() {
+    clearTimeout(clearTimerId);
+    clearArmed = false;
+    sClear.textContent = "Vider le disque";
+  }
+
+  function openSheet(n) {
+    if (!col || !slotsCol) return;
+    var s = slots[n];
+    var existing = s ? findItem(s.playlistId) : null;
+    draft = {
+      n: n,
+      playlistId: existing ? existing.id : null,
+      image: existing ? (existing.image || (s && s.image) || "") : "",
+      isNew: items.length === 0
+    };
+    nUrl.value = "";
+    nName.value = "";
+    clearSheetError();
+    disarmClear();
+    renderSheet();
+    sheet.hidden = false;
+    sheetBox.scrollTop = 0;
+    sheetBox.focus();
+  }
+
+  function renderSheet() {
+    if (!draft) return;
+    sTitle.textContent = "Disque " + draft.n;
+
+    plOpts.textContent = "";
+    items.slice().sort(SORTS.az).forEach(function (it) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "pl-opt";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", (!draft.isNew && draft.playlistId === it.id) ? "true" : "false");
+      var dot = document.createElement("span");
+      dot.className = "dot";
+      var t = document.createElement("span");
+      t.className = "pn";
+      t.textContent = it.name;
+      var others = [];
+      for (var k = 1; k <= SLOT_COUNT; k++) {
+        if (k !== draft.n && slots[k] && slots[k].playlistId === it.id) others.push(k);
+      }
+      if (others.length) {
+        var m = document.createElement("span");
+        m.className = "pm";
+        m.textContent = "Déjà sur le disque " + others.join(", ");
+        t.appendChild(m);
+      }
+      b.appendChild(dot);
+      b.appendChild(t);
+      b.addEventListener("click", function () {
+        draft.playlistId = it.id;
+        draft.isNew = false;
+        renderSheet();
+      });
+      plOpts.appendChild(b);
+    });
+    plOpts.hidden = !items.length;
+
+    newFields.hidden = !draft.isNew;
+    newToggle.setAttribute("aria-expanded", draft.isNew ? "true" : "false");
+    newToggle.hidden = items.length === 0 && draft.isNew;
+
+    imgPrev.textContent = "";
+    imgPrev.appendChild(makePreview(draft.image, "cd"));
+    imgClear.hidden = !draft.image;
+    sClear.hidden = !slots[draft.n];
+  }
+
+  newToggle.addEventListener("click", function () {
+    if (!draft) return;
+    draft.isNew = true;
+    renderSheet();
+    nUrl.focus();
+  });
+
+  imgBtn.addEventListener("click", function () { imgFile.click(); });
+  imgClear.addEventListener("click", function () {
+    if (!draft) return;
+    draft.image = "";
+    renderSheet();
+  });
+  imgFile.addEventListener("change", function () {
+    var f = imgFile.files && imgFile.files[0];
+    imgFile.value = "";
+    if (!f || !draft) return;
+    clearSheetError();
+    toDisc(f).then(function (url) {
+      if (!draft) return;
+      draft.image = url;
+      renderSheet();
+    }).catch(function () {
+      sheetError("Cette image ne peut pas être lue. Essaie un fichier JPEG ou PNG.");
+    });
+  });
+
+  /* create a playlist, or add a starting track to one that exists */
+  function savePlaylist(p, name) {
+    var ex = findItem(p.id);
+    if (ex) {
+      if (p.videoId && p.videoId !== ex.videoId) return col.doc(p.id).update({ videoId: p.videoId });
+      return Promise.resolve();
+    }
+    return col.doc(p.id).set({ name: name, addedAt: Date.now(), lastPlayedAt: 0, plays: 0, videoId: p.videoId || "", image: "" });
+  }
+
+  sSave.addEventListener("click", function () {
+    if (!draft) return;
+    clearSheetError();
+    var pid = draft.playlistId;
+    var create = null;
+    if (draft.isNew) {
+      var p = parseLink(nUrl.value), name = nName.value.trim();
+      if (!p) { sheetError("Ce lien ne contient pas de liste de lecture. Copie-le depuis Partager, dans YouTube Music."); return; }
+      if (!findItem(p.id) && !name) { sheetError("Donne un nom à la liste."); return; }
+      pid = p.id;
+      create = { p: p, name: name };
+    }
+    if (!pid) { sheetError("Choisis une liste ou ajoute-en une."); return; }
+
+    var n = draft.n, image = draft.image || "";
+    sSave.disabled = true;
+    var pr = create ? savePlaylist(create.p, create.name) : Promise.resolve();
+    pr.then(function () {
+      return col.doc(pid).update({ image: image }).then(function () { return slotsCol.doc(String(n)).set({ playlistId: pid, updatedAt: Date.now() }); });
+    }).then(function () {
+      closeSheet();
+    }).catch(function (err) {
+      sheetError("Impossible d'enregistrer (" + ((err && err.code) || "erreur") + ").");
+    }).then(function () {
+      sSave.disabled = false;
+    });
+  });
+
+  sClear.addEventListener("click", function () {
+    if (!draft) return;
+    if (!clearArmed) {
+      clearArmed = true;
+      sClear.textContent = "Vider ? Confirmer";
+      clearTimerId = setTimeout(disarmClear, 4000);
+      return;
+    }
+    var n = draft.n;
+    slotsCol.doc(String(n)).delete().then(closeSheet).catch(function (err) {
+      sheetError("Impossible de vider ce disque (" + ((err && err.code) || "erreur") + ").");
+    });
+  });
+  sCancel.addEventListener("click", closeSheet);
+
+  /* ---------- navigation sheet ---------- */
+  function nvError(msg) { nvErr.textContent = msg; nvErr.hidden = false; }
+  function clearNvError() { nvErr.textContent = ""; nvErr.hidden = true; }
+
+  function disarmNavClear() {
+    clearTimeout(nClearTimerId);
+    nClearArmed = false;
+    nvClear.textContent = "Vider la touche";
+  }
+
+  function openNavSheet(n) {
+    if (!navCol) return;
+    var d = navs[n];
+    ndraft = { n: n, app: d ? d.app : "maps", image: d ? d.image : "" };
+    nvName.value = d ? d.name : "";
+    nvAddr.value = d ? d.address : "";
+    nvLink.value = d ? d.link : "";
+    clearNvError();
+    disarmNavClear();
+    renderNavSheet();
+    nsheet.hidden = false;
+    nsheetBox.scrollTop = 0;
+    nsheetBox.focus();
+  }
+
+  function renderNavSheet() {
+    if (!ndraft) return;
+    nTitle.textContent = "Destination " + ndraft.n;
+
+    appOpts.textContent = "";
+    Object.keys(APPS).forEach(function (key) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "pl-opt";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", ndraft.app === key ? "true" : "false");
+      var dot = document.createElement("span");
+      dot.className = "dot";
+      var t = document.createElement("span");
+      t.className = "pn";
+      t.textContent = APPS[key].label;
+      var m = document.createElement("span");
+      m.className = "pm";
+      m.textContent = APPS[key].sub;
+      t.appendChild(m);
+      b.appendChild(dot);
+      b.appendChild(t);
+      b.addEventListener("click", function () { ndraft.app = key; renderNavSheet(); });
+      appOpts.appendChild(b);
+    });
+
+    fldAddr.hidden = false;
+    fldLink.hidden = false;
+
+    nvPrev.textContent = "";
+    nvPrev.appendChild(makePreview(ndraft.image, "nav"));
+    nvImgClear.hidden = !ndraft.image;
+    nvClear.hidden = !navs[ndraft.n];
+  }
+
+  nvImgBtn.addEventListener("click", function () { nvImgFile.click(); });
+  nvImgClear.addEventListener("click", function () {
+    if (!ndraft) return;
+    ndraft.image = "";
+    renderNavSheet();
+  });
+  nvImgFile.addEventListener("change", function () {
+    var f = nvImgFile.files && nvImgFile.files[0];
+    nvImgFile.value = "";
+    if (!f || !ndraft) return;
+    clearNvError();
+    toDisc(f).then(function (url) {
+      if (!ndraft) return;
+      ndraft.image = url;
+      renderNavSheet();
+    }).catch(function () {
+      nvError("Cette image ne peut pas être lue. Essaie un fichier JPEG ou PNG.");
+    });
+  });
+
+  nvSave.addEventListener("click", function () {
+    if (!ndraft || !navCol) return;
+    clearNvError();
+    var name = nvName.value.trim();
+    var address = nvAddr.value.trim();
+    var link = nvLink.value.trim();
+    if (!name) { nvError("Donne un nom à la destination."); return; }
+    if (ndraft.app === "abrp") {
+      if (!safeAbrp(link)) { nvError("Colle un lien qui commence par https://abetterrouteplanner.com."); return; }
+    } else {
+      if (!address) { nvError("Saisis une adresse ou des coordonnées."); return; }
+    }
+    var n = ndraft.n, prev = navs[n];
+    nvSave.disabled = true;
+    navCol.doc(String(n)).set({
+      name: name,
+      app: ndraft.app,
+      address: address,
+      link: link,
+      image: ndraft.image || "",
+      lastUsedAt: prev ? prev.lastUsedAt : 0,
+      updatedAt: Date.now()
+    }).then(closeNavSheet).catch(function (err) {
+      nvError("Impossible d'enregistrer (" + ((err && err.code) || "erreur") + ").");
+    }).then(function () {
+      nvSave.disabled = false;
+    });
+  });
+
+  nvClear.addEventListener("click", function () {
+    if (!ndraft) return;
+    if (!nClearArmed) {
+      nClearArmed = true;
+      nvClear.textContent = "Vider ? Confirmer";
+      nClearTimerId = setTimeout(disarmNavClear, 4000);
+      return;
+    }
+    navCol.doc(String(ndraft.n)).delete().then(closeNavSheet).catch(function (err) {
+      nvError("Impossible de vider cette touche (" + ((err && err.code) || "erreur") + ").");
+    });
+  });
+  nvCancel.addEventListener("click", closeNavSheet);
+
+  /* ---------- list view ---------- */
+  function row(it) {
+    var li = document.createElement("li");
+    li.className = "row";
+
+    var a = document.createElement("a");
+    a.className = "tile";
+    a.href = playUrl(it);
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    var play = document.createElement("span");
+    play.className = "play";
+    play.setAttribute("aria-hidden", "true");
+    play.innerHTML = PLAY_SVG;
+    var text = document.createElement("span");
+    text.className = "text";
+    var label = document.createElement("span");
+    label.className = "label";
+    label.textContent = labelFor(it);
+    var name = document.createElement("span");
+    name.className = "name";
+    name.textContent = it.name;
+    text.appendChild(label);
+    text.appendChild(name);
+    a.appendChild(play);
+    a.appendChild(text);
+    a.addEventListener("click", function () { played(it); });
+
+    var del = document.createElement("button");
+    del.type = "button";
+    del.className = "del";
+    if (pendingDelete === it.id) {
+      del.classList.add("confirm");
+      del.textContent = "Supprimer ?";
+      del.setAttribute("aria-label", "Confirmer la suppression de " + it.name);
+    } else {
+      del.innerHTML = TRASH_SVG;
+      del.setAttribute("aria-label", "Supprimer " + it.name);
+    }
+    del.addEventListener("click", function () { onDelete(it); });
+
+    li.appendChild(a);
+    li.appendChild(del);
+    return li;
+  }
+
+  function renderList() {
+    var sorted = items.slice().sort(SORTS[sortMode]);
+    listEl.textContent = "";
+    sorted.forEach(function (it) { listEl.appendChild(row(it)); });
+
+    var msg = "";
+    if (state === "error") msg = "Tes listes ne sont plus accessibles pour le moment. Recharge la page.";
+    else if (!gotItems && state === "slow") msg = "Tes listes ne répondent pas encore. Elles s'afficheront dès que la connexion revient.";
+    else if (!gotItems) msg = "Chargement de tes listes…";
+    else if (!items.length) msg = "Aucune liste pour l'instant. Touche « Ajouter » et colle le lien d'une liste de lecture.";
+    statusEl.textContent = msg;
+    statusEl.hidden = !msg;
+  }
+
+  function onDelete(it) {
+    clearTimeout(deleteTimer);
+    if (pendingDelete === it.id) {
+      pendingDelete = null;
+      if (col) col.doc(it.id).delete().catch(function () {});
+      render();
+      return;
+    }
+    pendingDelete = it.id;
+    render();
+    deleteTimer = setTimeout(function () { pendingDelete = null; render(); }, 4000);
+  }
+
+  function showError(msg) { errEl.textContent = msg; errEl.hidden = false; }
+  function clearError() { errEl.textContent = ""; errEl.hidden = true; }
+
+  function openForm(open) {
+    form.hidden = !open;
+    addBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) { clearError(); urlIn.focus(); }
+  }
+
+  addBtn.addEventListener("click", function () { openForm(form.hidden); });
+  cancelBtn.addEventListener("click", function () { openForm(false); });
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    clearError();
+    if (!col) { showError("Les listes ne sont pas disponibles pour l'instant."); return; }
+    var p = parseLink(urlIn.value);
+    var name = nameIn.value.trim();
+    if (!p) { showError("Ce lien ne contient pas de liste de lecture. Copie-le depuis Partager, dans YouTube Music."); return; }
+    var dup = findItem(p.id);
+    if (dup && (!p.videoId || p.videoId === dup.videoId)) { showError("Cette liste est déjà dans ta collection : « " + dup.name + " »."); return; }
+    if (!dup && !name) { showError("Donne un nom à la liste."); return; }
+    saveBtn.disabled = true;
+    savePlaylist(p, name)
+      .then(function () { urlIn.value = ""; nameIn.value = ""; openForm(false); })
+      .catch(function (err) { showError("Impossible d'enregistrer (" + ((err && err.code) || "erreur") + ")."); })
+      .then(function () { saveBtn.disabled = false; });
+  });
+
+  sortEl.addEventListener("change", function () {
+    sortMode = SORTS[sortEl.value] ? sortEl.value : "recent";
+    store("ytm-sort", sortMode);
+    render();
+  });
+
+  var themeButton=$("theme-toggle"), savedTheme=load("deck-theme");
+  if(savedTheme==="light"||savedTheme==="dark")document.documentElement.setAttribute("data-theme",savedTheme);
+  if(themeButton)themeButton.addEventListener("click",function(){var next=document.documentElement.getAttribute("data-theme")==="dark"?"light":"dark";document.documentElement.setAttribute("data-theme",next);store("deck-theme",next);});
+  /* ---------- boot ---------- */
+  viewCd.hidden = mode !== "cd";
+  viewList.hidden = mode !== "list";
+  applyPage(pageIdx);
+  snapToPage();
+  render();
+
+  var slowTimer = setTimeout(function () {
+    if (state === "loading" && !(gotItems && gotSlots && gotNav)) { state = "slow"; render(); }
+  }, 10000);
+
+
+  // Local database adapter: data stays on this device.
+  function localDatabase() {
+    var tables={playlists:{},slots:{},nav:{}}, listeners={};
+    try {
+      var parsed=JSON.parse(localStorage.getItem("deck-pwa-db-v1")||"{}");
+      ["playlists","slots","nav"].forEach(function(k){if(parsed[k])tables[k]=parsed[k];});
+    } catch(e){}
+    Object.keys(tables.slots).forEach(function(k){
+      var s=tables.slots[k]||{}, p=tables.playlists[s.playlistId];
+      if(p&&!p.image&&s.image)p.image=s.image;
+      if(s.image)delete s.image;
+    });
+    function persist(){localStorage.setItem("deck-pwa-db-v1",JSON.stringify(tables));}
+    persist();
+    function notify(t){(listeners[t]||[]).forEach(function(fn){
+      fn({docs:Object.keys(tables[t]).map(function(id){return {id:id,data:function(){return JSON.parse(JSON.stringify(tables[t][id]));}};}),metadata:{fromCache:false}});
+    });}
+    return {collection:function(t){return {
+      doc:function(id){id=String(id);return {
+        set:function(v){tables[t][id]=Object.assign({},v);persist();notify(t);return Promise.resolve();},
+        update:function(v){tables[t][id]=Object.assign({},tables[t][id]||{},v);persist();notify(t);return Promise.resolve();},
+        delete:function(){delete tables[t][id];persist();notify(t);return Promise.resolve();}
+      };},
+      onSnapshot:function(fn){listeners[t]=listeners[t]||[];listeners[t].push(fn);notify(t);return function(){};}
+    };}};
+  }
+  try {
+    var db=localDatabase(); col=db.collection("playlists"); slotsCol=db.collection("slots"); navCol=db.collection("nav"); addBtn.disabled=false;
+    function arrived(){if(state==="loading"||state==="slow")state="ready";clearTimeout(slowTimer);}
+    col.onSnapshot(function(snap){
+      var next=[];snap.docs.forEach(function(d){if(!ID_RE.test(d.id))return;var v=d.data()||{},vid=String(v.videoId||""),img=String(v.image||"");
+        next.push({id:d.id,name:String(v.name||"Sans titre"),addedAt:Number(v.addedAt)||0,lastPlayedAt:Number(v.lastPlayedAt)||0,plays:Number(v.plays)||0,videoId:VID_RE.test(vid)?vid:"",image:IMG_RE.test(img)?img:""});});
+      items=next;gotItems=true;arrived();if(draft&&!sheet.hidden)renderSheet();render();
+    });
+    slotsCol.onSnapshot(function(snap){var next={};snap.docs.forEach(function(d){if(!/^[1-8]$/.test(d.id))return;var v=d.data()||{};next[Number(d.id)]={playlistId:String(v.playlistId||"")};});slots=next;gotSlots=true;arrived();render();});
+    navCol.onSnapshot(function(snap){var next={};snap.docs.forEach(function(d){if(!/^[1-8]$/.test(d.id))return;var v=d.data()||{},img=String(v.image||"");
+      next[Number(d.id)]={name:String(v.name||"Sans nom"),app:APPS[v.app]?v.app:"maps",address:String(v.address||""),link:String(v.link||""),image:IMG_RE.test(img)?img:"",lastUsedAt:Number(v.lastUsedAt)||0};});
+      navs=next;gotNav=true;arrived();render();
+    });
+  } catch(e){clearTimeout(slowTimer);state="error";render();}
+  if("serviceWorker" in navigator && location.protocol.indexOf("http")===0){
+    window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js").catch(function(){});});
+  }
+
+})();
+</script>
+
+</body></html>
