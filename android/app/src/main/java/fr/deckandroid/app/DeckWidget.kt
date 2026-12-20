@@ -86,7 +86,7 @@ class NavDeckWidget : GlanceAppWidget() {
         val tiles = slots.map { slot ->
             val destination = destinations[slot.destinationId]
             val bitmap = destination?.imagePath?.takeIf { it.isNotBlank() }?.let {
-                runCatching { BitmapFactory.decodeFile(it) }.getOrNull()
+                runCatching { loadWidgetThumbnail(it) }.getOrNull()
             }
             val url = destination?.let { destinationUrl(it) }
             Triple(destination?.name ?: "Ajouter", bitmap, url.orEmpty())
