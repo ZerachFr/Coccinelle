@@ -124,14 +124,11 @@ private fun AdaptiveWidgetGrid(
     } else {
         val showTitle = available.height >= 170.dp
         val titleHeight = if (showTitle) 24.dp else 0.dp
-        // LocalSize is the Glance content size, but some launchers add their own
-        // host insets around RemoteViews. Keep a conservative horizontal safety area.
         val outerPadding = 6.dp
-        val hostHorizontalInset = 24.dp
         val gap = 6.dp
-        val usableWidth = (
-            available.width - outerPadding * 2 - hostHorizontalInset * 2
-        ).coerceAtLeast(1.dp)
+        // Use the full content width. A fixed 24dp host inset was consuming
+        // too much of narrow portrait widgets and leaving oversized side gutters.
+        val usableWidth = (available.width - outerPadding * 2).coerceAtLeast(1.dp)
         val usableHeight = (
             available.height - titleHeight - outerPadding * 2
         ).coerceAtLeast(1.dp)
@@ -140,18 +137,18 @@ private fun AdaptiveWidgetGrid(
         // landscape is 4 columns x 2 rows. Use 3x3 only for a near-square widget.
         val aspect = available.width.value / available.height.value.coerceAtLeast(1f)
         val layout = when {
-            aspect < 0.82f -> 2 to 4
-            aspect > 1.22f -> 4 to 2
+            aspect < 0.94f -> 2 to 4
+            aspect > 1.06f -> 4 to 2
             else -> 3 to 3
         }
         val columns = layout.first
         val rowCount = layout.second
-        val tileSize = minOf(
-            (usableWidth - gap * (columns - 1)) / columns,
-            (usableHeight - gap * (rowCount - 1)) / rowCount
-        ).coerceAtLeast(1.dp)
-        val gridWidth = tileSize * columns + gap * (columns - 1)
-        val gridHeight = tileSize * rowCount + gap * (rowCount - 1)
+        // Tiles follow the widget's cell proportions instead of being forced square.
+        // This fills 4x2 and 2x4 widget bounds without large empty side/top gutters.
+        val tileWidth = ((usableWidth - gap * (columns - 1)) / columns).coerceAtLeast(1.dp)
+        val tileHeight = ((usableHeight - gap * (rowCount - 1)) / rowCount).coerceAtLeast(1.dp)
+        val gridWidth = usableWidth
+        val gridHeight = usableHeight
         val gridTiles = tiles.take(8)
 
         Column(
@@ -177,7 +174,7 @@ private fun AdaptiveWidgetGrid(
                 ) {
                     repeat(rowCount) { rowIndex ->
                         if (rowIndex > 0) Spacer(GlanceModifier.height(gap))
-                        Row(GlanceModifier.width(gridWidth).height(tileSize)) {
+                        Row(GlanceModifier.width(gridWidth).height(tileHeight)) {
                             repeat(columns) { columnIndex ->
                                 if (columnIndex > 0) Spacer(GlanceModifier.width(gap))
                                 val tileIndex = rowIndex * columns + columnIndex
@@ -185,7 +182,7 @@ private fun AdaptiveWidgetGrid(
                                 if (tile != null) {
                                     val (label, bitmap, target) = tile
                                     WidgetTile(
-                                        modifier = GlanceModifier.width(tileSize).height(tileSize),
+                                        modifier = GlanceModifier.width(tileWidth).height(tileHeight),
                                         label = label,
                                         compact = false,
                                         bitmap = bitmap,
@@ -194,7 +191,7 @@ private fun AdaptiveWidgetGrid(
                                             ?: actionStartActivity(Intent(context, MainActivity::class.java))
                                     )
                                 } else {
-                                    Spacer(GlanceModifier.width(tileSize).height(tileSize))
+                                    Spacer(GlanceModifier.width(tileWidth).height(tileHeight))
                                 }
                             }
                         }
@@ -225,8 +222,8 @@ private fun WidgetTile(modifier: GlanceModifier, label: String, compact: Boolean
                 Text("✦", style = TextStyle(color = ColorProvider(Color(0xFFFFC5B5))))
             }
         }
-        Box(GlanceModifier.fillMaxWidth().background(ColorProvider(Color(0xCC111318))).padding(horizontal = if (compact) 2.dp else 6.dp, vertical = if (compact) 1.dp else 5.dp)) {
-            Text(label, maxLines = if (compact) 1 else 2, style = TextStyle(color = ColorProvider(Color.White), fontSize = if (compact) 10.sp else 14.sp))
+        Box(GlanceModifier.fillMaxWidth().background(ColorProvider(Color(0xCC111318))).padding(horizontal = if (compact) 2.dp else 3.dp, vertical = if (compact) 1.dp else 3.dp)) {
+            Text(label, maxLines = if (compact) 1 else 2, style = TextStyle(color = ColorProvider(Color.White), fontSize = if (compact) 10.sp else 11.sp, textAlign = androidx.glance.text.TextAlign.Center))
         }
     }
 }
