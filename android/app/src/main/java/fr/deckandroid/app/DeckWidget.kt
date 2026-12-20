@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalSize
@@ -106,8 +107,8 @@ private fun AdaptiveWidgetGrid(
     val visibleCount = (rowsThatFit * columns).coerceAtMost(tiles.size)
     val visibleTiles = tiles.take(visibleCount)
     val rows = (visibleTiles.size + columns - 1) / columns
-    val tileHeight = (usableHeight / rows.coerceAtLeast(1)).coerceAtLeast(42.dp)
-    val tileWidth = ((available.width - horizontalPadding * 2 - 6.dp * (columns - 1)) / columns).coerceAtLeast(42.dp)
+    val tileHeight = (usableHeight / rows.coerceAtLeast(1)).coerceAtLeast(24.dp)
+    val tileWidth = ((available.width - horizontalPadding * 2 - 6.dp * (columns - 1)) / columns).coerceAtLeast(24.dp)
 
     Column(
         GlanceModifier.fillMaxSize()
@@ -126,7 +127,8 @@ private fun AdaptiveWidgetGrid(
                         val (label, bitmap, target) = visibleTiles[index]
                         WidgetTile(
                             modifier = GlanceModifier.width(tileWidth).height(tileHeight).padding(3.dp),
-                            label = label,
+                            label = if (compact) label.take(5).let { if (label.length > 5) "$it…" else it } else label,
+                            compact = compact,
                             bitmap = bitmap,
                             background = background,
                             action = target?.let { externalAction(it) }
@@ -140,7 +142,7 @@ private fun AdaptiveWidgetGrid(
 }
 
 @androidx.compose.runtime.Composable
-private fun WidgetTile(modifier: GlanceModifier, label: String, bitmap: Bitmap?, background: Color, action: androidx.glance.action.Action) {
+private fun WidgetTile(modifier: GlanceModifier, label: String, compact: Boolean, bitmap: Bitmap?, background: Color, action: androidx.glance.action.Action) {
     Box(
         modifier
             .background(ColorProvider(background))
@@ -159,8 +161,8 @@ private fun WidgetTile(modifier: GlanceModifier, label: String, bitmap: Bitmap?,
                 Text("✦", style = TextStyle(color = ColorProvider(Color(0xFFFFC5B5))))
             }
         }
-        Box(GlanceModifier.fillMaxWidth().background(ColorProvider(Color(0xCC111318))).padding(horizontal = 6.dp, vertical = 5.dp)) {
-            Text(label, maxLines = 2, style = TextStyle(color = ColorProvider(Color.White)))
+        Box(GlanceModifier.fillMaxWidth().background(ColorProvider(Color(0xCC111318))).padding(horizontal = if (compact) 2.dp else 6.dp, vertical = if (compact) 1.dp else 5.dp)) {
+            Text(label, maxLines = if (compact) 1 else 2, style = TextStyle(color = ColorProvider(Color.White), fontSize = if (compact) 10.sp else 14.sp))
         }
     }
 }
