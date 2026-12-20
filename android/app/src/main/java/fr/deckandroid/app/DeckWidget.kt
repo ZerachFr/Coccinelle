@@ -38,7 +38,7 @@ class DeckWidget : GlanceAppWidget() {
         val tiles = slots.map { slot ->
             val playlist = playlists[slot.playlistId]
             val bitmap = playlist?.imagePath?.takeIf { it.isNotBlank() }?.let {
-                runCatching { BitmapFactory.decodeFile(it) }.getOrNull()
+                runCatching { loadWidgetThumbnail(it) }.getOrNull()
             }
             val intent = if (playlist != null) {
                 Intent(Intent.ACTION_VIEW, Uri.parse(playlistUrl(playlist))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -125,4 +125,13 @@ class NavDeckWidget : GlanceAppWidget() {
             }
         }
     }
+}
+
+private fun loadWidgetThumbnail(path: String): android.graphics.Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    val sample = (maxOf(bounds.outWidth, bounds.outHeight) / 128).coerceAtLeast(1)
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    return BitmapFactory.decodeFile(path, options)
 }
