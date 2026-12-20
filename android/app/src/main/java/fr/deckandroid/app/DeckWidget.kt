@@ -33,7 +33,7 @@ class DeckWidget : GlanceAppWidget() {
         val slots = DeckData.musicSlots(context)
         provideContent {
             Column(GlanceModifier.fillMaxSize().background(ColorProvider(Color(0xFF10172D))).padding(7.dp)) {
-                Text("DECK  ·  MUSIQUE", style = TextStyle(color = ColorProvider(Color(0xFFEAF0FF))))
+                Text("COCCINELLE  ·  MUSIQUE", style = TextStyle(color = ColorProvider(Color(0xFFEAF0FF))))
                 Spacer(GlanceModifier.height(5.dp))
                 for (row in 0..3) {
                     Row(GlanceModifier.fillMaxWidth().defaultWeight(), horizontalAlignment = Alignment.Horizontal.CenterHorizontally) {
@@ -65,7 +65,7 @@ class NavDeckWidget : GlanceAppWidget() {
         val slots = DeckData.navSlots(context)
         provideContent {
             Column(GlanceModifier.fillMaxSize().background(ColorProvider(Color(0xFF241044))).padding(7.dp)) {
-                Text("DECK  ·  NAVIGATION", style = TextStyle(color = ColorProvider(Color(0xFFE9DDFF))))
+                Text("COCCINELLE  ·  NAVIGATION", style = TextStyle(color = ColorProvider(Color(0xFFE9DDFF))))
                 Spacer(GlanceModifier.height(5.dp))
                 for (row in 0..3) {
                     Row(GlanceModifier.fillMaxWidth().defaultWeight(), horizontalAlignment = Alignment.Horizontal.CenterHorizontally) {
