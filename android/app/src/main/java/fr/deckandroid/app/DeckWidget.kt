@@ -55,11 +55,11 @@ class DeckWidget : GlanceAppWidget() {
         val tiles = slots.map { slot ->
             val playlist = playlists[slot.playlistId]
             val bitmap = playlist?.imagePath?.takeIf { it.isNotBlank() }?.let(::loadWidgetThumbnail)
-            Triple(playlist?.name ?: "Ajouter", bitmap, playlist?.let { playlistUrl(it) })
+            Triple(playlist?.name ?: "Ajouter", bitmap, playlist?.takeIf { it.audioType == "youtube" }?.let { playlistUrl(it) })
         }
         val pinned = playlists[DeckData.pinnedMusicWidget(context)]
             ?: slots.firstNotNullOfOrNull { playlists[it.playlistId] }
-        val compactTile = pinned?.let { Triple(it.name, it.imagePath.takeIf { path -> path.isNotBlank() }?.let(::loadWidgetThumbnail), playlistUrl(it)) }
+        val compactTile = pinned?.let { Triple(it.name, it.imagePath.takeIf { path -> path.isNotBlank() }?.let(::loadWidgetThumbnail), it.takeIf { it.audioType == "youtube" }?.let { playlistUrl(it) }) }
             ?: Triple("Choisir une playlist", null, null)
         provideContent {
             AdaptiveWidgetGrid(
