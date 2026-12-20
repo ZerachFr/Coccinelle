@@ -223,12 +223,14 @@ fun DeckApp() {
                 items = playlists, sort = sort, onSort = { sort = it },
                 onBack = { library = null }, onAdd = { addingPlaylist = true },
                 onEdit = { editingPlaylist = it },
-                onAssign = { p -> placingPlaylist = p }
+                onAssign = { p -> placingPlaylist = p },
+                onPin = { p -> DeckData.pinMusicWidget(context, p.id); scope.launch { DeckWidget().updateAll(context) }; Toast.makeText(context, "Playlist épinglée dans le widget compact.", Toast.LENGTH_SHORT).show() }
             )
         } else {
             DestinationLibraryScreen(
                 items = destinations, onBack = { library = null }, onAdd = { addingDestination = true },
-                onEdit = { editingDestination = it }, onAssign = { d -> placingDestination = d }
+                onEdit = { editingDestination = it }, onAssign = { d -> placingDestination = d },
+                onPin = { d -> DeckData.pinNavWidget(context, d.id); scope.launch { NavDeckWidget().updateAll(context) }; Toast.makeText(context, "Destination épinglée dans le widget compact.", Toast.LENGTH_SHORT).show() }
             )
         }
     }
@@ -335,7 +337,7 @@ private fun DeckTile(number: Int, title: String, imagePath: String, accent: Colo
 @Composable
 private fun MusicLibraryScreen(
     items: List<Playlist>, sort: String, onSort: (String) -> Unit,
-    onBack: () -> Unit, onAdd: () -> Unit, onEdit: (Playlist) -> Unit, onAssign: (Playlist) -> Unit
+    onBack: () -> Unit, onAdd: () -> Unit, onEdit: (Playlist) -> Unit, onAssign: (Playlist) -> Unit, onPin: (Playlist) -> Unit
 ) {
     val ordered = when (sort) {
         "plays" -> items.sortedByDescending { it.plays }
@@ -362,7 +364,7 @@ private fun MusicLibraryScreen(
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(ordered, key = { it.id }) { item ->
                 LibraryCard(title = item.name, subtitle = if (item.lastPlayedAt == 0L) "Pas encore lancée" else "${item.plays} lancement(s)", imagePath = item.imagePath,
-                    onEdit = { onEdit(item) }, onAssign = { onAssign(item) })
+                    onEdit = { onEdit(item) }, onAssign = { onAssign(item) }, onPin = { onPin(item) })
             }
         }
     }
@@ -371,7 +373,7 @@ private fun MusicLibraryScreen(
 @Composable
 private fun DestinationLibraryScreen(
     items: List<Destination>, onBack: () -> Unit, onAdd: () -> Unit,
-    onEdit: (Destination) -> Unit, onAssign: (Destination) -> Unit
+    onEdit: (Destination) -> Unit, onAssign: (Destination) -> Unit, onPin: (Destination) -> Unit
 ) {
     Column(Modifier.fillMaxSize().background(Color(0xFF19191F)).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -385,14 +387,14 @@ private fun DestinationLibraryScreen(
             items(items.sortedBy { it.name.lowercase() }, key = { it.id }) { item ->
                 val subtitle = listOf(item.address.takeIf { it.isNotBlank() }, item.abrpLink.takeIf { it.isNotBlank() }?.let { "Lien ABRP enregistré" }).filterNotNull().joinToString(" · ")
                 LibraryCard(title = item.name, subtitle = subtitle.ifBlank { item.app.uppercase() }, imagePath = item.imagePath,
-                    onEdit = { onEdit(item) }, onAssign = { onAssign(item) })
+                    onEdit = { onEdit(item) }, onAssign = { onAssign(item) }, onPin = { onPin(item) })
             }
         }
     }
 }
 
 @Composable
-private fun LibraryCard(title: String, subtitle: String, imagePath: String, onEdit: () -> Unit, onAssign: () -> Unit) {
+private fun LibraryCard(title: String, subtitle: String, imagePath: String, onEdit: () -> Unit, onAssign: () -> Unit, onPin: () -> Unit) {
     val bitmap = remember(imagePath) { if (imagePath.isNotBlank()) runCatching { BitmapFactory.decodeFile(imagePath)?.asImageBitmap() }.getOrNull() else null }
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF26313A)), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -405,6 +407,7 @@ private fun LibraryCard(title: String, subtitle: String, imagePath: String, onEd
             }
             Column(horizontalAlignment = Alignment.End) {
                 TextButton(onClick = onAssign) { Text("Placer") }
+                TextButton(onClick = onPin) { Text("Épingler 1×1") }
                 TextButton(onClick = onEdit) { Text("Modifier") }
             }
         }
