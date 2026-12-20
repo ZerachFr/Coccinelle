@@ -3,6 +3,6 @@
     android:minHeight="240dp"
     android:updatePeriodMillis="0"
     android:description="@string/widget_nav_description"
-    android:initialLayout="@android:layout/simple_list_item_1"
+    android:initialLayout="@layout/glance_default_loading_layout"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen" />
