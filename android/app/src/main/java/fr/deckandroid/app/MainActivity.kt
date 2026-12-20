@@ -340,6 +340,7 @@ fun DeckApp() {
                         input.use { BackupManager.restore(context, it) }
                     }.onSuccess {
                         restoreUri = null
+                        themeId = DeckData.theme(context)
                         reload()
                         Toast.makeText(context, "Sauvegarde restaurée.", Toast.LENGTH_LONG).show()
                     }.onFailure {
