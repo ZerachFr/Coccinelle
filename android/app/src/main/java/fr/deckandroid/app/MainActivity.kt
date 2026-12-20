@@ -61,6 +61,9 @@ class MainActivity : ComponentActivity() {
 fun DeckApp() {
     val context = LocalContext.current
     var restoreUri by remember { mutableStateOf<Uri?>(null) }
+    var themeId by remember { mutableStateOf(DeckData.theme(context)) }
+    var showThemePicker by remember { mutableStateOf(false) }
+    val palette = DeckThemes.get(themeId)
     val exportBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) {
             runCatching {
@@ -91,8 +94,8 @@ fun DeckApp() {
     var pendingNavSlot by remember { mutableStateOf<Int?>(null) }
     val pager = rememberPagerState(initialPage = if (DeckData.lastPage(context) == "nav") 1 else 0) { 2 }
     val scope = rememberCoroutineScope()
-    val musicBg = Brush.linearGradient(listOf(Color(0xFF17191E), Color(0xFF28232A), Color(0xFF17191E)))
-    val navBg = Brush.linearGradient(listOf(Color(0xFF19191D), Color(0xFF302329), Color(0xFF19191D)))
+    val musicBg = Brush.linearGradient(listOf(palette.backgroundTop, palette.backgroundMiddle, palette.backgroundBottom))
+    val navBg = Brush.linearGradient(listOf(palette.backgroundTop, palette.backgroundMiddle.copy(alpha = .92f), palette.backgroundBottom))
 
     fun reload() {
         playlists = DeckData.playlists(context)
@@ -142,42 +145,45 @@ fun DeckApp() {
     }
 
     MaterialTheme(colorScheme = darkColorScheme(
-        primary = Color(0xFFFF806B), onPrimary = Color(0xFF24110E),
-        secondary = Color(0xFFE6B86A), tertiary = Color(0xFF9CCBC0),
-        background = Color(0xFF11151B), surface = Color(0xFF202832),
-        surfaceVariant = Color(0xFF2A343E), onSurface = Color(0xFFF5F1EA),
-        onSurfaceVariant = Color(0xFFB8C0C7), outline = Color(0xFF52606B)
+        primary = palette.accent, onPrimary = palette.backgroundTop,
+        secondary = palette.accentSecondary, tertiary = palette.accentTertiary,
+        background = palette.backgroundTop, surface = palette.panel,
+        surfaceVariant = palette.panelRaised, onSurface = palette.text,
+        onSurfaceVariant = palette.muted, outline = palette.border
     )) {
+        CompositionLocalProvider(LocalDeckPalette provides palette) {
         if (library == null) {
             Column(Modifier.fillMaxSize().background(if (pager.currentPage == 0) musicBg else navBg).padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("COCCINELLE", color = Color(0xFFFF927F), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
-                        Text(if (pager.currentPage == 0) "Ton espace musique" else "Tes destinations", color = Color(0xFFF5F1EA), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text("✦  COCCINELLE", color = palette.accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+                        Text(if (pager.currentPage == 0) "Ton espace musique" else "Tes destinations", color = palette.text, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     }
-                    Surface(color = Color(0xFF28323B), shape = RoundedCornerShape(16.dp)) {
-                        Text(if (pager.currentPage == 0) "8 DISQUES" else "8 ADRESSES", color = Color(0xFFD8E0E5), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+                    Surface(color = palette.panelRaised, shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, palette.border)) {
+                        Text(if (pager.currentPage == 0) "8 DISQUES" else "8 ADRESSES", color = palette.text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { exportBackup.launch("coccinelle-backup.zip") }) {
-                        Text("⇧ Sauvegarder")
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(onClick = { showThemePicker = true }, color = palette.panelRaised.copy(alpha = .9f),
+                        shape = RoundedCornerShape(14.dp), border = androidx.compose.foundation.BorderStroke(1.dp, palette.accent.copy(alpha = .55f))) {
+                        Text(palette.name, color = palette.accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp))
                     }
-                    TextButton(onClick = { importBackup.launch(arrayOf("application/zip", "application/octet-stream")) }) {
-                        Text("⇩ Restaurer")
-                    }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { exportBackup.launch("coccinelle-backup.zip") }) { Text("⇧ Sauvegarder") }
+                    TextButton(onClick = { importBackup.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text("⇩ Restaurer") }
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(
-                    Modifier.fillMaxWidth().background(Color(0xFF28262C), RoundedCornerShape(18.dp)).padding(4.dp),
+                    Modifier.fillMaxWidth().background(palette.panel, RoundedCornerShape(18.dp)).padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     listOf("MUSIQUE", "NAVIGATION").forEachIndexed { index, label ->
                         val selected = pager.currentPage == index
                         Surface(
                             onClick = { scope.launch { pager.animateScrollToPage(index) } },
-                            color = if (selected) Color(0xFFFF927F) else Color.Transparent,
-                            contentColor = if (selected) Color(0xFF241613) else Color(0xFFCAC3C7),
+                            color = if (selected) palette.accent.copy(alpha = .20f) else Color.Transparent,
+                            contentColor = if (selected) palette.accent else palette.muted,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -192,7 +198,7 @@ fun DeckApp() {
                     if (page == 0) {
                         Column(Modifier.fillMaxSize()) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Mes disques", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text("Mes disques", color = palette.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Spacer(Modifier.weight(1f))
                                 TextButton(onClick = { library = "music" }) { Text("Bibliothèque  ›") }
                             }
@@ -200,7 +206,7 @@ fun DeckApp() {
                                 modifier = Modifier.weight(1f),
                                 titles = (1..8).map { n -> playlists.firstOrNull { it.id == musicSlots.first { s -> s.index == n }.playlistId }?.name ?: "Ajouter une liste" },
                                 images = (1..8).map { n -> playlists.firstOrNull { it.id == musicSlots.first { s -> s.index == n }.playlistId }?.imagePath.orEmpty() },
-                                accent = Color(0xFF334B58),
+                                accent = palette.musicTile,
                                 onTap = { n ->
                                     val p = playlists.firstOrNull { it.id == musicSlots.first { s -> s.index == n }.playlistId }
                                     if (p == null) assignMusicSlot = n else playPlaylist(p)
@@ -211,7 +217,7 @@ fun DeckApp() {
                     } else {
                         Column(Modifier.fillMaxSize()) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Mes destinations", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text("Mes destinations", color = palette.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Spacer(Modifier.weight(1f))
                                 TextButton(onClick = { library = "nav" }) { Text("Bibliothèque  ›") }
                             }
@@ -219,7 +225,7 @@ fun DeckApp() {
                                 modifier = Modifier.weight(1f),
                                 titles = (1..8).map { n -> destinations.firstOrNull { it.id == navSlots.first { s -> s.index == n }.destinationId }?.name ?: "Ajouter une destination" },
                                 images = (1..8).map { n -> destinations.firstOrNull { it.id == navSlots.first { s -> s.index == n }.destinationId }?.imagePath.orEmpty() },
-                                accent = Color(0xFF74434A),
+                                accent = palette.navigationTile,
                                 onTap = { n ->
                                     val d = destinations.firstOrNull { it.id == navSlots.first { s -> s.index == n }.destinationId }
                                     if (d == null) assignNavSlot = n else openUrl(destinationUrl(d))
@@ -254,6 +260,36 @@ fun DeckApp() {
                 onPin = { d -> DeckData.pinNavWidget(context, d.id); scope.launch { NavDeckWidget().updateAll(context) }; Toast.makeText(context, "Destination épinglée dans le widget compact.", Toast.LENGTH_SHORT).show() }
             )
         }
+        }
+    }
+
+    if (showThemePicker) {
+        AlertDialog(
+            onDismissRequest = { showThemePicker = false },
+            title = { Text("Choisir une ambiance") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DeckThemes.all.forEach { option ->
+                        val selected = option.id == themeId
+                        Surface(onClick = {
+                            themeId = option.id
+                            DeckData.setTheme(context, option.id)
+                            showThemePicker = false
+                        }, color = option.panel, shape = RoundedCornerShape(16.dp),
+                            border = androidx.compose.foundation.BorderStroke(if (selected) 2.dp else 1.dp, if (selected) option.accent else option.border)) {
+                            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(option.name, color = option.accent, fontWeight = FontWeight.ExtraBold)
+                                    Text(option.description, color = option.muted, style = MaterialTheme.typography.bodySmall)
+                                }
+                                if (selected) Text("✓", color = option.accent, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showThemePicker = false }) { Text("Fermer") } }
+        )
     }
 
     assignMusicSlot?.takeIf { it > 0 }?.let { slot ->
