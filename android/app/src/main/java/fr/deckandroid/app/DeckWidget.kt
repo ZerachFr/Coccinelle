@@ -136,16 +136,14 @@ private fun AdaptiveWidgetGrid(
             available.height - titleHeight - outerPadding * 2
         ).coerceAtLeast(1.dp)
 
-        // Pick the grid shape that gives all eight slots the largest possible square size.
-        // This naturally prefers 2x4 on portrait widgets, 4x2 on landscape widgets,
-        // and 3x3 when the widget is close to square.
-        val candidates = listOf(2 to 4, 3 to 3, 4 to 2)
-        val layout = candidates.maxByOrNull { (columns, rows) ->
-            minOf(
-                (usableWidth - gap * (columns - 1)) / columns,
-                (usableHeight - gap * (rows - 1)) / rows
-            )
-        } ?: (2 to 4)
+        // Respect the widget's orientation: portrait is always 2 columns x 4 rows,
+        // landscape is 4 columns x 2 rows. Use 3x3 only for a near-square widget.
+        val aspect = available.width.value / available.height.value.coerceAtLeast(1f)
+        val layout = when {
+            aspect < 0.82f -> 2 to 4
+            aspect > 1.22f -> 4 to 2
+            else -> 3 to 3
+        }
         val columns = layout.first
         val rowCount = layout.second
         val tileSize = minOf(
