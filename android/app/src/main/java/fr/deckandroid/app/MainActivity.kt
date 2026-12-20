@@ -15,6 +15,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -71,8 +73,8 @@ fun DeckApp() {
     var pendingNavSlot by remember { mutableStateOf<Int?>(null) }
     val pager = rememberPagerState(initialPage = if (DeckData.lastPage(context) == "nav") 1 else 0) { 2 }
     val scope = rememberCoroutineScope()
-    val musicBg = Brush.linearGradient(listOf(Color(0xFF0A1534), Color(0xFF263F83), Color(0xFF111A3B)))
-    val navBg = Brush.linearGradient(listOf(Color(0xFF211039), Color(0xFF58328D), Color(0xFF1D0B34)))
+    val musicBg = Brush.linearGradient(listOf(Color(0xFF101A2D), Color(0xFF243B5A), Color(0xFF101827)))
+    val navBg = Brush.linearGradient(listOf(Color(0xFF1B172B), Color(0xFF44365F), Color(0xFF171522)))
 
     fun reload() {
         playlists = DeckData.playlists(context)
@@ -282,7 +284,7 @@ private fun SlotGrid(
 private fun DeckTile(number: Int, title: String, imagePath: String, accent: Color, modifier: Modifier, onTap: () -> Unit, onLong: () -> Unit) {
     val bitmap = remember(imagePath) { if (imagePath.isNotBlank()) runCatching { BitmapFactory.decodeFile(imagePath)?.asImageBitmap() }.getOrNull() else null }
     Box(
-        modifier.clip(RoundedCornerShape(18.dp))
+        modifier.clip(RoundedCornerShape(22.dp))
             .background(Brush.linearGradient(listOf(accent.copy(alpha = .95f), accent.copy(alpha = .48f), Color(0xFF10172D))))
             .combinedClickable(onClick = onTap, onLongClick = onLong)
     ) {
@@ -466,7 +468,7 @@ private fun DestinationEditorDialog(initial: Destination?, onDismiss: () -> Unit
         onDismissRequest = onDismiss,
         title = { Text(if (initial == null) "Nouvelle destination" else "Modifier la destination") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
                 OutlinedTextField(name, { name = it }, label = { Text("Nom") }, singleLine = true)
                 Text("APPLICATION DE GUIDAGE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                 listOf("maps" to "Google Maps", "waze" to "Waze", "abrp" to "ABRP").forEach { (key, label) ->
