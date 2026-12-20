@@ -108,7 +108,8 @@ private fun AdaptiveWidgetGrid(
     context: Context
 ) {
     val available = LocalSize.current
-    val compact = available.width < 180.dp || available.height < 150.dp
+    val compact = available.width < 120.dp || available.height < 120.dp
+
     if (compact) {
         val (label, bitmap, target) = compactTile
         WidgetTile(
@@ -121,44 +122,42 @@ private fun AdaptiveWidgetGrid(
                 ?: actionStartActivity(Intent(context, MainActivity::class.java))
         )
     } else {
-        // Android's AppWidgetHost reserves 16dp on every edge on modern launchers.
-        // LocalSize includes that host area, so remove it before dividing the grid.
-        val hostInset = 16.dp
-        val horizontalPadding = 4.dp
-        val verticalPadding = 4.dp
-        val columns = if (available.width < 180.dp) 1 else 2
+        val columns = if (available.width < 190.dp) 1 else 2
         val showTitle = available.height >= 170.dp
         val maxRows = when {
-            available.height < 230.dp -> 1
-            available.height < 340.dp -> 2
+            available.height < 210.dp -> 1
+            available.height < 300.dp -> 2
             else -> 4
         }
         val visibleTiles = tiles.take((maxRows * columns).coerceAtMost(tiles.size))
         val rows = visibleTiles.chunked(columns)
-        val headerSpace = if (showTitle) 30.dp else 0.dp
-        val contentHeight = (
-            available.height - hostInset * 2 - verticalPadding * 2 - headerSpace
-        ).coerceAtLeast(36.dp)
-        val rowHeight = contentHeight / rows.size.coerceAtLeast(1)
-        val contentWidth = (
-            available.width - hostInset * 2 - horizontalPadding * 2
-        ).coerceAtLeast(36.dp)
-        val tileWidth = contentWidth / columns
 
+        // No guessed host insets and no manually calculated child widths.
+        // Glance's RowScope/ColumnScope weights distribute the real host bounds.
         Column(
             GlanceModifier.fillMaxSize()
                 .background(ColorProvider(Color(0xFF17191F)))
-                .padding(horizontal = horizontalPadding, vertical = verticalPadding)
+                .padding(4.dp)
         ) {
             if (showTitle) {
-                Text(title, style = TextStyle(color = ColorProvider(Color(0xFFFF9A83))))
-                Spacer(GlanceModifier.height(5.dp))
+                Text(
+                    title,
+                    style = TextStyle(
+                        color = ColorProvider(Color(0xFFFF9A83)),
+                        fontSize = 12.sp
+                    )
+                )
+                Spacer(GlanceModifier.height(3.dp))
             }
             rows.forEach { rowTiles ->
-                Row(GlanceModifier.fillMaxWidth().height(rowHeight)) {
+                Row(
+                    GlanceModifier.fillMaxWidth().defaultWeight()
+                ) {
                     rowTiles.forEach { (label, bitmap, target) ->
                         WidgetTile(
-                            modifier = GlanceModifier.width(tileWidth).height(rowHeight).padding(3.dp),
+                            modifier = GlanceModifier.defaultWeight()
+                                .fillMaxHeight()
+                                .padding(3.dp),
                             label = label,
                             compact = false,
                             bitmap = bitmap,
@@ -168,7 +167,7 @@ private fun AdaptiveWidgetGrid(
                         )
                     }
                     if (rowTiles.size < columns) {
-                        Spacer(GlanceModifier.width(tileWidth).height(rowHeight))
+                        Spacer(GlanceModifier.defaultWeight().fillMaxHeight())
                     }
                 }
             }
