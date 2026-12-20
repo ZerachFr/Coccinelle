@@ -39,6 +39,7 @@ object DeckData {
     private const val LAST_PAGE = "last_page"
     private const val PINNED_MUSIC = "pinned_music_widget"
     private const val PINNED_NAV = "pinned_nav_widget"
+    private const val THEME = "theme_id"
 
     fun playlists(c: Context): List<Playlist> = readArray(c, PLAYLISTS).mapNotNull { o ->
         runCatching {
@@ -93,6 +94,9 @@ object DeckData {
 
     fun lastPage(c: Context): String = c.getSharedPreferences(PREFS, 0).getString(LAST_PAGE, "music") ?: "music"
     fun setLastPage(c: Context, page: String) { c.getSharedPreferences(PREFS, 0).edit().putString(LAST_PAGE, page).apply() }
+
+    fun theme(c: Context): String = c.getSharedPreferences(PREFS, 0).getString(THEME, "neon_drive") ?: "neon_drive"
+    fun setTheme(c: Context, theme: String) { c.getSharedPreferences(PREFS, 0).edit().putString(THEME, theme).apply() }
 
     private fun readArray(c: Context, key: String): List<JSONObject> = runCatching {
         val raw = c.getSharedPreferences(PREFS, 0).getString(key, "[]") ?: "[]"
