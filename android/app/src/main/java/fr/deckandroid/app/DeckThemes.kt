@@ -63,20 +63,20 @@ object DeckThemes {
         DeckPalette(
             id = "matrix",
             name = "MATRIX",
-            description = "Vert phosphore, noir et acier",
-            backgroundTop = Color(0xFF050D09),
-            backgroundMiddle = Color(0xFF10251A),
-            backgroundBottom = Color(0xFF050A08),
-            panel = Color(0xFF0D1912),
-            panelRaised = Color(0xFF17291D),
-            accent = Color(0xFF70F58A),
-            accentSecondary = Color(0xFFB4FF5C),
-            accentTertiary = Color(0xFF36CFA1),
-            text = Color(0xFFE8FFEC),
-            muted = Color(0xFFA2C4A9),
-            border = Color(0xFF31563B),
-            musicTile = Color(0xFF1B5630),
-            navigationTile = Color(0xFF31513A)
+            description = "Vert laser, noir profond et acier bleuté",
+            backgroundTop = Color(0xFF020704),
+            backgroundMiddle = Color(0xFF071B10),
+            backgroundBottom = Color(0xFF020504),
+            panel = Color(0xFF09130D),
+            panelRaised = Color(0xFF14251A),
+            accent = Color(0xFF39FF14),
+            accentSecondary = Color(0xFFB6FF00),
+            accentTertiary = Color(0xFF00D68F),
+            text = Color(0xFFF0FFF1),
+            muted = Color(0xFF9BBBA2),
+            border = Color(0xFF397A45),
+            musicTile = Color(0xFF12652C),
+            navigationTile = Color(0xFF244D40)
         )
     )
 
