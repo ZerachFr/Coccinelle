@@ -73,8 +73,8 @@ fun DeckApp() {
     var pendingNavSlot by remember { mutableStateOf<Int?>(null) }
     val pager = rememberPagerState(initialPage = if (DeckData.lastPage(context) == "nav") 1 else 0) { 2 }
     val scope = rememberCoroutineScope()
-    val musicBg = Brush.linearGradient(listOf(Color(0xFF101A2D), Color(0xFF243B5A), Color(0xFF101827)))
-    val navBg = Brush.linearGradient(listOf(Color(0xFF1B172B), Color(0xFF44365F), Color(0xFF171522)))
+    val musicBg = Brush.linearGradient(listOf(Color(0xFF10151D), Color(0xFF1B2732), Color(0xFF10151D)))
+    val navBg = Brush.linearGradient(listOf(Color(0xFF17151C), Color(0xFF30242B), Color(0xFF17151C)))
 
     fun reload() {
         playlists = DeckData.playlists(context)
@@ -124,22 +124,29 @@ fun DeckApp() {
     }
 
     MaterialTheme(colorScheme = darkColorScheme(
-        primary = Color(0xFFB5C2FF), secondary = Color(0xFFC6A7FF),
-        background = Color(0xFF0B1020), surface = Color(0xFF192342),
-        onSurface = Color(0xFFF0F2FF)
+        primary = Color(0xFFFF806B), onPrimary = Color(0xFF24110E),
+        secondary = Color(0xFFE6B86A), tertiary = Color(0xFF9CCBC0),
+        background = Color(0xFF11151B), surface = Color(0xFF202832),
+        surfaceVariant = Color(0xFF2A343E), onSurface = Color(0xFFF5F1EA),
+        onSurfaceVariant = Color(0xFFB8C0C7), outline = Color(0xFF52606B)
     )) {
         if (library == null) {
             Column(Modifier.fillMaxSize().background(if (pager.currentPage == 0) musicBg else navBg).padding(horizontal = 10.dp, vertical = 10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SingleChoiceSegmentedButtonRow(Modifier.weight(1.3f)) {
-                        SegmentedButton(selected = pager.currentPage == 0, onClick = { scope.launch { pager.animateScrollToPage(0) } }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("MUSIQUE") }
-                        SegmentedButton(selected = pager.currentPage == 1, onClick = { scope.launch { pager.animateScrollToPage(1) } }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("NAVIGATION") }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("COCCINELLE", color = Color(0xFFFF927F), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+                        Text(if (pager.currentPage == 0) "Ton espace musique" else "Tes destinations", color = Color(0xFFF5F1EA), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     }
-                    Surface(color = Color(0xCC080D20), shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
-                        Text(if (pager.currentPage == 0) "COCCINELLE  ·  MUSIQUE" else "COCCINELLE  ·  GPS", color = Color(0xFFDCE4FF), fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp))
+                    Surface(color = Color(0xFF28323B), shape = RoundedCornerShape(16.dp)) {
+                        Text(if (pager.currentPage == 0) "8 DISQUES" else "8 ADRESSES", color = Color(0xFFD8E0E5), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(14.dp))
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SegmentedButton(selected = pager.currentPage == 0, onClick = { scope.launch { pager.animateScrollToPage(0) } }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("MUSIQUE") }
+                    SegmentedButton(selected = pager.currentPage == 1, onClick = { scope.launch { pager.animateScrollToPage(1) } }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("NAVIGATION") }
+                }
+                Spacer(Modifier.height(12.dp))
                 HorizontalPager(state = pager, modifier = Modifier.weight(1f), pageSpacing = 10.dp) { page ->
                     if (page == 0) {
                         Column(Modifier.fillMaxSize()) {
@@ -152,7 +159,7 @@ fun DeckApp() {
                                 modifier = Modifier.weight(1f),
                                 titles = (1..8).map { n -> playlists.firstOrNull { it.id == musicSlots.first { s -> s.index == n }.playlistId }?.name ?: "Ajouter une liste" },
                                 images = (1..8).map { n -> playlists.firstOrNull { it.id == musicSlots.first { s -> s.index == n }.playlistId }?.imagePath.orEmpty() },
-                                accent = Color(0xFF334FAD),
+                                accent = Color(0xFF334B58),
                                 onTap = { n ->
                                     val p = playlists.firstOrNull { it.id == musicSlots.first { s -> s.index == n }.playlistId }
                                     if (p == null) assignMusicSlot = n else playPlaylist(p)
@@ -171,7 +178,7 @@ fun DeckApp() {
                                 modifier = Modifier.weight(1f),
                                 titles = (1..8).map { n -> destinations.firstOrNull { it.id == navSlots.first { s -> s.index == n }.destinationId }?.name ?: "Ajouter une destination" },
                                 images = (1..8).map { n -> destinations.firstOrNull { it.id == navSlots.first { s -> s.index == n }.destinationId }?.imagePath.orEmpty() },
-                                accent = Color(0xFF7446B2),
+                                accent = Color(0xFF74434A),
                                 onTap = { n ->
                                     val d = destinations.firstOrNull { it.id == navSlots.first { s -> s.index == n }.destinationId }
                                     if (d == null) assignNavSlot = n else openUrl(destinationUrl(d))
@@ -292,8 +299,8 @@ private fun SlotGrid(
 private fun DeckTile(number: Int, title: String, imagePath: String, accent: Color, modifier: Modifier, onTap: () -> Unit, onLong: () -> Unit) {
     val bitmap = remember(imagePath) { if (imagePath.isNotBlank()) runCatching { BitmapFactory.decodeFile(imagePath)?.asImageBitmap() }.getOrNull() else null }
     Box(
-        modifier.clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(accent.copy(alpha = .95f), accent.copy(alpha = .48f), Color(0xFF10172D))))
+        modifier.clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(accent.copy(alpha = .94f), accent.copy(alpha = .58f), Color(0xFF151B22))))
             .combinedClickable(onClick = onTap, onLongClick = onLong)
     ) {
         if (bitmap != null) Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
