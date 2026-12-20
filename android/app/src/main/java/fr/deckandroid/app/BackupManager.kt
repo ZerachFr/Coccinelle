@@ -70,7 +70,7 @@ object BackupManager {
                 require(!entry.isDirectory && !entry.name.startsWith("/") && !entry.name.contains("..")) {
                     "Archive invalide : chemin non autorisé."
                 }
-                require(entry.name == MANIFEST || entry.name == SETTINGS || entry.name.startsWith("images/")) {
+                require(entry.name == MANIFEST || entry.name == SETTINGS || (entry.name.startsWith("images/") || entry.name.startsWith("files/audio/"))) {
                     "Archive invalide : fichier inattendu."
                 }
                 entries[entry.name] = zip.readBytes()
