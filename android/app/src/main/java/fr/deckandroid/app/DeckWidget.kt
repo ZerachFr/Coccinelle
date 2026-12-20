@@ -22,11 +22,11 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
-import androidx.glance.layout.defaultWeight
 import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
+import androidx.glance.layout.width
 import androidx.glance.layout.padding
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -57,16 +57,16 @@ class DeckWidget : GlanceAppWidget() {
                 Text("COCCINELLE  /  MUSIQUE", style = TextStyle(color = ColorProvider(Color(0xFFFF9A83))))
                 Spacer(GlanceModifier.height(5.dp))
                 for (row in 0..3) {
-                    Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
+                    Row(GlanceModifier.fillMaxWidth().height(76.dp)) {
                         for (col in 0..1) {
                             val index = row * 2 + col
                             val (label, bitmap, target) = tiles[index]
                             WidgetTile(
-                                modifier = GlanceModifier.defaultWeight().fillMaxHeight().padding(3.dp),
+                                modifier = GlanceModifier.width(120.dp).fillMaxHeight().padding(3.dp),
                                 label = label,
                                 bitmap = bitmap,
                                 background = Color(0xFF35404A),
-                                action = target?.let { externalAction(it) } ?: actionStartActivity<MainActivity>()
+                                action = target?.let { externalAction(it) } ?: actionStartActivity(Intent(context, MainActivity::class.java))
                             )
                         }
                     }
