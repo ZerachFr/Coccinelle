@@ -49,6 +49,7 @@ class NavWidgetReceiver : GlanceAppWidgetReceiver() {
 class DeckWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val palette = DeckThemes.get(DeckData.theme(context))
         val playlists = DeckData.playlists(context).associateBy { it.id }
         val slots = DeckData.musicSlots(context)
         val tiles = slots.map { slot ->
@@ -65,7 +66,9 @@ class DeckWidget : GlanceAppWidget() {
                 title = "COCCINELLE / MUSIQUE",
                 tiles = tiles,
                 compactTile = compactTile,
-                background = Color(0xFF35404A),
+                background = palette.musicTile,
+                pageBackground = palette.backgroundTop,
+                accent = palette.accent,
                 context = context
             )
         }
@@ -76,6 +79,7 @@ class DeckWidget : GlanceAppWidget() {
 class NavDeckWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val palette = DeckThemes.get(DeckData.theme(context))
         val destinations = DeckData.destinations(context).associateBy { it.id }
         val slots = DeckData.navSlots(context)
         val tiles = slots.map { slot ->
@@ -92,7 +96,9 @@ class NavDeckWidget : GlanceAppWidget() {
                 title = "COCCINELLE / NAVIGATION",
                 tiles = tiles,
                 compactTile = compactTile,
-                background = Color(0xFF51404A),
+                background = palette.navigationTile,
+                pageBackground = palette.backgroundTop,
+                accent = palette.accentSecondary,
                 context = context
             )
         }
@@ -105,6 +111,8 @@ private fun AdaptiveWidgetGrid(
     tiles: List<Triple<String, Bitmap?, String?>>,
     compactTile: Triple<String, Bitmap?, String?>,
     background: Color,
+    pageBackground: Color,
+    accent: Color,
     context: Context
 ) {
     val available = LocalSize.current
@@ -143,14 +151,14 @@ private fun AdaptiveWidgetGrid(
 
         Column(
             GlanceModifier.fillMaxSize()
-                .background(ColorProvider(Color(0xFF17191F)))
+                .background(ColorProvider(pageBackground))
                 .padding(6.dp)
         ) {
             if (showTitle) {
                 Text(
                     title,
                     style = TextStyle(
-                        color = ColorProvider(Color(0xFFFF9A83)),
+                        color = ColorProvider(accent),
                         fontSize = 12.sp
                     )
                 )
