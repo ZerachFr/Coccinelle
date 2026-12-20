@@ -11,6 +11,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
+import android.webkit.MimeTypeMap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -120,7 +122,7 @@ fun DeckApp() {
         val now = System.currentTimeMillis()
         DeckData.savePlaylists(context, playlists.map { if (it.id == item.id) it.copy(lastPlayedAt = now, plays = it.plays + 1) else it })
         reload()
-        openUrl(playlistUrl(item))
+        launchAudioShortcut(context, item)
     }
     fun savePlaylist(item: Playlist) {
         val updated = if (playlists.any { it.id == item.id }) playlists.map { if (it.id == item.id) item else it } else playlists + item
@@ -533,49 +535,84 @@ private fun AssignmentDialog(
     )
 }
 
+
 @Composable
 private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave: (Playlist) -> Unit, onDelete: (Playlist) -> Unit) {
     val context = LocalContext.current
     var name by remember(initial?.id) { mutableStateOf(initial?.name.orEmpty()) }
-    var url by remember(initial?.id) { mutableStateOf(initial?.let { playlistUrl(it) }.orEmpty()) }
+    var audioType by remember(initial?.id) { mutableStateOf(initial?.audioType ?: "youtube") }
+    var url by remember(initial?.id) { mutableStateOf(initial?.takeIf { it.audioType == "youtube" }?.let { playlistUrl(it) }.orEmpty()) }
     var imagePath by remember(initial?.id) { mutableStateOf(initial?.imagePath.orEmpty()) }
+    var localAudioPath by remember(initial?.id) { mutableStateOf(initial?.localAudioPath.orEmpty()) }
     var error by remember { mutableStateOf("") }
     var resolving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) runCatching { imagePath = saveCoverImage(context, uri) }.onFailure { error = "Impossible de lire cette image." }
     }
+    val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            localAudioPath = saveAudioFile(context, uri)
+            audioType = "local"
+            error = ""
+        }.onFailure { error = "Impossible d'importer ce fichier audio." }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Ajouter une playlist" else "Modifier la playlist") },
+        title = { Text(if (initial == null) "Ajouter un raccourci audio" else "Modifier le raccourci audio") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Nom de la playlist") }, singleLine = true)
-                OutlinedTextField(url, { url = it }, label = { Text("Lien YouTube Music") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.heightIn(max = 540.dp).verticalScroll(rememberScrollState())) {
+                OutlinedTextField(name, { name = it }, label = { Text("Nom du raccourci") }, singleLine = true)
+                Text("TYPE DE CONTENU", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                listOf("youtube" to "YouTube Music", "pocketcasts" to "Pocket Casts", "audible" to "Audible", "local" to "Fichier audio local").forEach { (key, label) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = audioType == key, onClick = { audioType = key; error = "" })
+                        Text(label, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 4.dp))
+                    }
+                }
+                when (audioType) {
+                    "youtube" -> OutlinedTextField(url, { url = it }, label = { Text("Lien YouTube Music") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true)
+                    "pocketcasts" -> Text("Ce raccourci ouvrira Pocket Casts. L'accès direct à un podcast précis dépend des liens pris en charge par l'application.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    "audible" -> Text("Ce raccourci ouvrira Audible. La reprise d'un livre précis n'est pas garantie par un lien externe.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    "local" -> {
+                        TextButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }) { Text(if (localAudioPath.isBlank()) "Choisir un fichier audio" else "Remplacer le fichier audio") }
+                        Text(localAudioPath.substringAfterLast('/').ifBlank { "Aucun fichier sélectionné" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                        Text("Le fichier est copié dans Coccinelle et inclus dans les sauvegardes ZIP.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { imagePicker.launch("image/*") }) { Text(if (imagePath.isBlank()) "Choisir une pochette" else "Changer la pochette") }
                     if (imagePath.isNotBlank()) Text("Image enregistrée", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
                 }
-                Text("L'image est associée à la playlist, pas au numéro du disque.", style = MaterialTheme.typography.bodySmall)
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = { Button(enabled = !resolving, onClick = {
-            val uri = runCatching { Uri.parse(if (url.startsWith("http")) url else "https://$url") }.getOrNull()
-            val host = uri?.host.orEmpty()
-            val listId = uri?.getQueryParameter("list").orEmpty()
-            val videoId = uri?.getQueryParameter("v").orEmpty().takeIf { it.length == 11 }.orEmpty()
-            if (listId.length < 10 || host !in setOf("music.youtube.com", "www.youtube.com", "youtube.com", "m.youtube.com")) {
-                error = "Vérifie le lien YouTube Music (playlist ou album)."
-            } else scope.launch {
-                resolving = true
-                val meta = if (name.isBlank() || imagePath.isBlank()) YouTubeMetadata.fetch(context, listId) else null
-                val finalName = name.trim().ifBlank { meta?.first.orEmpty() }
-                val finalImage = imagePath.ifBlank { meta?.second.orEmpty() }
-                resolving = false
-                if (finalName.isBlank()) error = "Nom introuvable automatiquement : saisis-le manuellement."
-                else onSave(Playlist(id = listId, name = finalName, videoId = videoId, imagePath = finalImage,
-                    addedAt = initial?.addedAt ?: System.currentTimeMillis(), lastPlayedAt = initial?.lastPlayedAt ?: 0, plays = initial?.plays ?: 0))
+            if (name.isBlank()) {
+                error = "Donne un nom à ce raccourci."
+            } else if (audioType == "youtube") {
+                val uri = runCatching { Uri.parse(if (url.startsWith("http")) url else "https://" + url) }.getOrNull()
+                val host = uri?.host.orEmpty()
+                val listId = uri?.getQueryParameter("list").orEmpty()
+                val videoId = uri?.getQueryParameter("v").orEmpty().takeIf { it.length == 11 }.orEmpty()
+                if (listId.length < 10 || host !in setOf("music.youtube.com", "www.youtube.com", "youtube.com", "m.youtube.com")) {
+                    error = "Vérifie le lien YouTube Music (playlist ou album)."
+                } else scope.launch {
+                    resolving = true
+                    val meta = if (imagePath.isBlank()) YouTubeMetadata.fetch(context, listId) else null
+                    val finalImage = imagePath.ifBlank { meta?.second.orEmpty() }
+                    resolving = false
+                    onSave(Playlist(id = listId, name = name.trim(), videoId = videoId, imagePath = finalImage,
+                        addedAt = initial?.addedAt ?: System.currentTimeMillis(), lastPlayedAt = initial?.lastPlayedAt ?: 0,
+                        plays = initial?.plays ?: 0, audioType = "youtube"))
+                }
+            } else if (audioType == "local" && localAudioPath.isBlank()) {
+                error = "Choisis un fichier audio."
+            } else {
+                onSave(Playlist(id = initial?.id ?: UUID.randomUUID().toString(), name = name.trim(),
+                    imagePath = imagePath, addedAt = initial?.addedAt ?: System.currentTimeMillis(),
+                    lastPlayedAt = initial?.lastPlayedAt ?: 0, plays = initial?.plays ?: 0,
+                    audioType = audioType, localAudioPath = localAudioPath))
             }
         }) { Text(if (resolving) "Recherche…" else "Enregistrer") } },
         dismissButton = {
@@ -585,6 +622,51 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
             }
         }
     )
+}
+
+private fun saveAudioFile(context: Context, uri: Uri): String {
+    val directory = File(context.filesDir, "audio").apply { mkdirs() }
+    val displayName = runCatching {
+        context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }.getOrNull().orEmpty().ifBlank { "audio-" + UUID.randomUUID() }
+    val safeName = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(100)
+    val target = File(directory, UUID.randomUUID().toString() + "-" + safeName)
+    context.contentResolver.openInputStream(uri).use { input ->
+        requireNotNull(input) { "Fichier illisible" }
+        target.outputStream().buffered().use { output -> input.copyTo(output) }
+    }
+    return target.absolutePath
+}
+
+private fun launchAudioShortcut(context: Context, item: Playlist) {
+    when (item.audioType) {
+        "pocketcasts" -> {
+            val intent = context.packageManager.getLaunchIntentForPackage("au.com.shiftyjelly.pocketcasts")
+            if (intent == null) Toast.makeText(context, "Pocket Casts n'est pas installé.", Toast.LENGTH_LONG).show()
+            else runCatching { context.startActivity(intent) }.onFailure { Toast.makeText(context, "Impossible d'ouvrir Pocket Casts.", Toast.LENGTH_LONG).show() }
+        }
+        "audible" -> {
+            val intent = context.packageManager.getLaunchIntentForPackage("com.audible.application")
+            if (intent == null) Toast.makeText(context, "Audible n'est pas installé.", Toast.LENGTH_LONG).show()
+            else runCatching { context.startActivity(intent) }.onFailure { Toast.makeText(context, "Impossible d'ouvrir Audible.", Toast.LENGTH_LONG).show() }
+        }
+        "local" -> {
+            runCatching {
+                val file = File(item.localAudioPath)
+                require(file.isFile) { "Le fichier audio est introuvable." }
+                val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+                val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "audio/*"
+                val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                context.startActivity(Intent.createChooser(intent, "Lire avec…"))
+            }.onFailure { Toast.makeText(context, "Impossible d'ouvrir ce fichier audio : " + it.message, Toast.LENGTH_LONG).show() }
+        }
+        else -> {
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(playlistUrl(item)))) }
+                .onFailure { Toast.makeText(context, "Aucune application ne peut ouvrir ce lien.", Toast.LENGTH_LONG).show() }
+        }
+    }
 }
 
 @Composable
