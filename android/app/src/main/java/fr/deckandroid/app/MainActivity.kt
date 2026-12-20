@@ -176,7 +176,15 @@ fun DeckApp() {
                                     val d = destinations.firstOrNull { it.id == navSlots.first { s -> s.index == n }.destinationId }
                                     if (d == null) assignNavSlot = n else openUrl(destinationUrl(d))
                                 },
-                                onLong = { n -> assignNavSlot = n }
+                                onLong = { n ->
+                                    val destination = destinations.firstOrNull { it.id == navSlots.first { slot -> slot.index == n }.destinationId }
+                                    if (destination == null) {
+                                        pendingNavSlot = n
+                                        addingDestination = true
+                                    } else {
+                                        editingDestination = destination
+                                    }
+                                }
                             )
                         }
                     }
