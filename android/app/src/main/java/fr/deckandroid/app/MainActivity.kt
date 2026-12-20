@@ -275,6 +275,7 @@ fun DeckApp() {
                         Surface(onClick = {
                             themeId = option.id
                             DeckData.setTheme(context, option.id)
+                            scope.launch { runCatching { DeckWidget().updateAll(context); NavDeckWidget().updateAll(context) } }
                             showThemePicker = false
                         }, color = option.panel, shape = RoundedCornerShape(16.dp),
                             border = androidx.compose.foundation.BorderStroke(if (selected) 2.dp else 1.dp, if (selected) option.accent else option.border)) {
