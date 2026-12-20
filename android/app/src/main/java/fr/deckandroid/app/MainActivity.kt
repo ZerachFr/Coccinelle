@@ -147,9 +147,24 @@ fun DeckApp() {
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(selected = pager.currentPage == 0, onClick = { scope.launch { pager.animateScrollToPage(0) } }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("MUSIQUE") }
-                    SegmentedButton(selected = pager.currentPage == 1, onClick = { scope.launch { pager.animateScrollToPage(1) } }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("NAVIGATION") }
+                Row(
+                    Modifier.fillMaxWidth().background(Color(0xFF28262C), RoundedCornerShape(18.dp)).padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf("MUSIQUE", "NAVIGATION").forEachIndexed { index, label ->
+                        val selected = pager.currentPage == index
+                        Surface(
+                            onClick = { scope.launch { pager.animateScrollToPage(index) } },
+                            color = if (selected) Color(0xFFFF927F) else Color.Transparent,
+                            contentColor = if (selected) Color(0xFF241613) else Color(0xFFCAC3C7),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                                Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 HorizontalPager(state = pager, modifier = Modifier.weight(1f), pageSpacing = 10.dp) { page ->
