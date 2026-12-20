@@ -29,7 +29,9 @@ object BackupManager {
 
         val imageMap = JSONObject()
         val imageFiles = linkedMapOf<String, File>()
+        val audioMap = JSONObject()
         collectImages(settings, "playlists", "music", imageMap, imageFiles)
+        collectFiles(settings, "playlists", "localAudioPath", "audio", audioMap, imageFiles)
         collectImages(settings, "destination_library", "navigation", imageMap, imageFiles)
 
         val manifest = JSONObject()
@@ -40,6 +42,7 @@ object BackupManager {
             }.getOrDefault("unknown"))
             .put("createdAt", System.currentTimeMillis())
             .put("imageMap", imageMap)
+            .put("audioMap", audioMap)
 
         ZipOutputStream(output.buffered()).use { zip ->
             putText(zip, MANIFEST, manifest.toString(2))
@@ -82,6 +85,7 @@ object BackupManager {
         val settings = JSONObject(entries[SETTINGS]?.toString(Charsets.UTF_8)
             ?: throw IllegalArgumentException("Le fichier settings.json est absent."))
         val imageMap = manifest.optJSONObject("imageMap") ?: JSONObject()
+        val audioMap = manifest.optJSONObject("audioMap") ?: JSONObject()
 
         // Preserve the current installation before applying the validated archive.
         val safety = File(context.cacheDir, "coccinelle-before-restore.zip")
@@ -102,6 +106,20 @@ object BackupManager {
 
         remapImages(settings, "playlists", restoredPaths)
         remapImages(settings, "destination_library", restoredPaths)
+
+        val restoredAudio = JSONObject()
+        val audioRoot = File(context.filesDir, "audio").apply { mkdirs() }
+        val audioKeys = audioMap.keys()
+        while (audioKeys.hasNext()) {
+            val oldPath = audioKeys.next()
+            val archivePath = audioMap.optString(oldPath)
+            val bytes = entries[archivePath] ?: continue
+            val fileName = archivePath.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val target = File(audioRoot, fileName)
+            FileOutputStream(target).use { it.write(bytes) }
+            restoredAudio.put(oldPath, target.absolutePath)
+        }
+        remapField(settings, "playlists", "localAudioPath", restoredAudio)
 
         val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear()
         val settingKeys = settings.keys()
@@ -146,6 +164,33 @@ object BackupManager {
             val item = array.optJSONObject(i) ?: continue
             val oldPath = item.optString("imagePath")
             if (oldPath.isNotBlank()) item.put("imagePath", paths.optString(oldPath, ""))
+        }
+        settings.put(key, array.toString())
+    }
+
+
+    private fun collectFiles(
+        settings: JSONObject, key: String, field: String, folder: String,
+        pathMap: JSONObject, files: MutableMap<String, File>
+    ) {
+        val array = runCatching { JSONArray(settings.optString(key, "[]")) }.getOrNull() ?: return
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            val path = item.optString(field)
+            val file = path.takeIf { it.isNotBlank() }?.let(::File) ?: continue
+            if (!file.isFile) continue
+            val archivePath = "files/$folder/${i}_${file.name.replace(Regex("[^A-Za-z0-9._-]"), "_")}"
+            pathMap.put(path, archivePath)
+            files[archivePath] = file
+        }
+    }
+
+    private fun remapField(settings: JSONObject, key: String, field: String, paths: JSONObject) {
+        val array = runCatching { JSONArray(settings.optString(key, "[]")) }.getOrNull() ?: return
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            val oldPath = item.optString(field)
+            if (oldPath.isNotBlank()) item.put(field, paths.optString(oldPath, ""))
         }
         settings.put(key, array.toString())
     }
