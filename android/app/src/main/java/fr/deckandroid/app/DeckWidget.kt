@@ -205,7 +205,7 @@ private fun WidgetTile(modifier: GlanceModifier, label: String, compact: Boolean
             )
         } else {
             Box(GlanceModifier.fillMaxSize().background(ColorProvider(background)), contentAlignment = Alignment.Center) {
-                Text("✦", style = TextStyle(color = ColorProvider(Color(0xFFFFC5B5))))
+                Text("✦", style = TextStyle(color = ColorProvider(background.copy(alpha = .92f))))
             }
         }
         Box(GlanceModifier.fillMaxWidth().background(ColorProvider(Color(0xCC111318))).padding(horizontal = if (compact) 2.dp else 3.dp, vertical = if (compact) 1.dp else 3.dp)) {
