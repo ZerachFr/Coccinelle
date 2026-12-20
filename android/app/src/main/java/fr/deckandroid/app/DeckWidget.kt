@@ -121,9 +121,12 @@ private fun AdaptiveWidgetGrid(
                 ?: actionStartActivity(Intent(context, MainActivity::class.java))
         )
     } else {
-        val horizontalPadding = 7.dp
-        val verticalPadding = 7.dp
-        val columns = if (available.width < 220.dp) 1 else 2
+        // Android's AppWidgetHost reserves 16dp on every edge on modern launchers.
+        // LocalSize includes that host area, so remove it before dividing the grid.
+        val hostInset = 16.dp
+        val horizontalPadding = 4.dp
+        val verticalPadding = 4.dp
+        val columns = if (available.width < 180.dp) 1 else 2
         val showTitle = available.height >= 170.dp
         val maxRows = when {
             available.height < 230.dp -> 1
@@ -132,10 +135,14 @@ private fun AdaptiveWidgetGrid(
         }
         val visibleTiles = tiles.take((maxRows * columns).coerceAtMost(tiles.size))
         val rows = visibleTiles.chunked(columns)
-        val headerSpace = if (showTitle) 32.dp else 0.dp
-        val contentHeight = (available.height - verticalPadding * 2 - headerSpace).coerceAtLeast(36.dp)
+        val headerSpace = if (showTitle) 30.dp else 0.dp
+        val contentHeight = (
+            available.height - hostInset * 2 - verticalPadding * 2 - headerSpace
+        ).coerceAtLeast(36.dp)
         val rowHeight = contentHeight / rows.size.coerceAtLeast(1)
-        val contentWidth = (available.width - horizontalPadding * 2).coerceAtLeast(36.dp)
+        val contentWidth = (
+            available.width - hostInset * 2 - horizontalPadding * 2
+        ).coerceAtLeast(36.dp)
         val tileWidth = contentWidth / columns
 
         Column(
