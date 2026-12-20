@@ -30,7 +30,6 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.width
-import androidx.glance.layout.defaultWeight
 import androidx.glance.layout.padding
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -122,8 +121,8 @@ private fun AdaptiveWidgetGrid(
                 ?: actionStartActivity(Intent(context, MainActivity::class.java))
         )
     } else {
-        // Use Glance's weighted layout instead of calculated fixed pixel widths/heights.
-        // This lets Android distribute the actual host-provided widget bounds evenly.
+        val horizontalPadding = 7.dp
+        val verticalPadding = 7.dp
         val columns = if (available.width < 220.dp) 1 else 2
         val showTitle = available.height >= 170.dp
         val maxRows = when {
@@ -133,21 +132,26 @@ private fun AdaptiveWidgetGrid(
         }
         val visibleTiles = tiles.take((maxRows * columns).coerceAtMost(tiles.size))
         val rows = visibleTiles.chunked(columns)
+        val headerSpace = if (showTitle) 32.dp else 0.dp
+        val contentHeight = (available.height - verticalPadding * 2 - headerSpace).coerceAtLeast(36.dp)
+        val rowHeight = contentHeight / rows.size.coerceAtLeast(1)
+        val contentWidth = (available.width - horizontalPadding * 2).coerceAtLeast(36.dp)
+        val tileWidth = contentWidth / columns
 
         Column(
             GlanceModifier.fillMaxSize()
                 .background(ColorProvider(Color(0xFF17191F)))
-                .padding(horizontal = 7.dp, vertical = 7.dp)
+                .padding(horizontal = horizontalPadding, vertical = verticalPadding)
         ) {
             if (showTitle) {
                 Text(title, style = TextStyle(color = ColorProvider(Color(0xFFFF9A83))))
                 Spacer(GlanceModifier.height(5.dp))
             }
             rows.forEach { rowTiles ->
-                Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
+                Row(GlanceModifier.fillMaxWidth().height(rowHeight)) {
                     rowTiles.forEach { (label, bitmap, target) ->
                         WidgetTile(
-                            modifier = GlanceModifier.defaultWeight().fillMaxHeight().padding(3.dp),
+                            modifier = GlanceModifier.width(tileWidth).height(rowHeight).padding(3.dp),
                             label = label,
                             compact = false,
                             bitmap = bitmap,
@@ -157,7 +161,7 @@ private fun AdaptiveWidgetGrid(
                         )
                     }
                     if (rowTiles.size < columns) {
-                        Spacer(GlanceModifier.defaultWeight())
+                        Spacer(GlanceModifier.width(tileWidth).height(rowHeight))
                     }
                 }
             }
