@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.launch
@@ -204,7 +205,7 @@ fun DeckApp(widgetRequest: Pair<String, Long>? = null, resumeSignal: Long = 0L) 
                 val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty() }
                 Text("v$version", color = palette.muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
                 Button(onClick = { showNotebook = true }, modifier = Modifier.testTag("open-improvement-notebook")) {
-                    Text("✎ Carnet d’améliorations", fontWeight = FontWeight.SemiBold)
+                    Text("✎ Carnet d’améliorations", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -361,12 +362,10 @@ fun DeckApp(widgetRequest: Pair<String, Long>? = null, resumeSignal: Long = 0L) 
     }
 
     assignMusicSlot?.takeIf { it > 0 }?.let { slot ->
-        AssignmentDialog(
-            title = "Charger le disque $slot", emptyLabel = "Disque vide",
-            entries = playlists.map { it.id to it.name }, currentId = musicSlots.first { it.index == slot }.playlistId,
+        PlaylistAssignmentDialog(
+            palette = palette, title = "Charger le disque $slot", items = playlists, currentId = musicSlots.first { it.index == slot }.playlistId,
             onPick = { id -> DeckData.saveMusicSlots(context, musicSlots.map { if (it.index == slot) it.copy(playlistId = id) else it }); assignMusicSlot = null; reload() },
-            onAdd = { pendingMusicSlot = slot; assignMusicSlot = null; addingPlaylist = true },
-            onDismiss = { assignMusicSlot = null }
+            onAdd = { pendingMusicSlot = slot; assignMusicSlot = null; addingPlaylist = true }, onDismiss = { assignMusicSlot = null }
         )
     }
     assignNavSlot?.takeIf { it > 0 }?.let { slot ->
@@ -499,43 +498,6 @@ private fun DeckTile(number: Int, title: String, imagePath: String, accent: Colo
 }
 
 @Composable
-private fun MusicLibraryScreen(
-    items: List<Playlist>, sort: String, onSort: (String) -> Unit,
-    onBack: () -> Unit, onAdd: () -> Unit, onEdit: (Playlist) -> Unit, onAssign: (Playlist) -> Unit, onPin: (Playlist) -> Unit
-) {
-    val palette = LocalDeckPalette.current
-    val ordered = when (sort) {
-        "plays" -> items.sortedByDescending { it.plays }
-        "az" -> items.sortedBy { it.name.lowercase() }
-        "added" -> items.sortedByDescending { it.addedAt }
-        else -> items.sortedByDescending { it.lastPlayedAt }
-    }
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(palette.backgroundTop, palette.backgroundBottom))).padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("‹ Retour") }
-            Text("Bibliothèque musicale", color = palette.text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
-            Button(onClick = onAdd) { Text("+ Ajouter") }
-        }
-        var expanded by remember { mutableStateOf(false) }
-        Box {
-            TextButton(onClick = { expanded = true }) { Text("Trier : ${mapOf("recent" to "Dernière écoute", "plays" to "Plus écoutées", "az" to "A → Z", "added" to "Ajout récent")[sort]}") }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                listOf("recent" to "Dernière écoute", "plays" to "Plus écoutées", "az" to "A → Z", "added" to "Ajout récent").forEach { (key, label) ->
-                    DropdownMenuItem(text = { Text(label) }, onClick = { onSort(key); expanded = false })
-                }
-            }
-        }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(ordered, key = { it.id }) { item ->
-                LibraryCard(title = item.name, subtitle = if (item.lastPlayedAt == 0L) "Pas encore lancée" else "${item.plays} lancement(s)", imagePath = item.imagePath,
-                    onEdit = { onEdit(item) }, onAssign = { onAssign(item) }, onPin = { onPin(item) })
-            }
-        }
-    }
-}
-
-@Composable
 private fun DestinationLibraryScreen(
     items: List<Destination>, onBack: () -> Unit, onAdd: () -> Unit,
     onEdit: (Destination) -> Unit, onAssign: (Destination) -> Unit, onPin: (Destination) -> Unit
@@ -641,6 +603,7 @@ private fun parseYouTubeShortcut(raw: String): Pair<String, String>? = runCatchi
 private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave: (Playlist) -> Unit, onDelete: (Playlist) -> Unit) {
     val context = LocalContext.current
     var name by remember(initial?.id) { mutableStateOf(initial?.name.orEmpty()) }
+    var tagText by remember(initial?.id) { mutableStateOf(initial?.tags.orEmpty().joinToString(", ")) }
     var audioType by remember(initial?.id) { mutableStateOf(initial?.audioType ?: "youtube") }
     var url by remember(initial?.id) { mutableStateOf(initial?.takeIf { it.audioType == "youtube" }?.let { playlistUrl(it) }.orEmpty()) }
     var imagePath by remember(initial?.id) { mutableStateOf(initial?.imagePath.orEmpty()) }
@@ -692,6 +655,7 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.heightIn(max = 540.dp).verticalScroll(rememberScrollState())) {
                 OutlinedTextField(name, { name = it }, label = { Text("Nom du raccourci") }, singleLine = true)
+                OutlinedTextField(tagText, { tagText = it.take(1000) }, label = { Text("Tags (séparés par des virgules)") }, supportingText = { Text("16 tags maximum · 32 caractères chacun") }, modifier = Modifier.fillMaxWidth().testTag("playlist-tags"))
                 Text("TYPE DE CONTENU", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                 listOf("youtube" to "YouTube Music", "pocketcasts" to "Pocket Casts", "audible" to "Audible", "local" to "Fichier audio local", "local_playlist" to "Playlist locale", "tunein" to "Radio TuneIn").forEach { (key, label) ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -779,7 +743,7 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
                         error = "Le titre n'a pas pu être récupéré automatiquement. Saisis un nom pour ce raccourci."
                     } else onSave(Playlist(id = listId, name = finalName, videoId = videoId, imagePath = imagePath,
                         addedAt = initial?.addedAt ?: System.currentTimeMillis(), lastPlayedAt = initial?.lastPlayedAt ?: 0,
-                        plays = initial?.plays ?: 0, audioType = "youtube"))
+                        plays = initial?.plays ?: 0, audioType = "youtube", tags = normalizeTags(tagText.split(",", ";", "\n"))))
                 }
             } else if (name.isBlank()) {
                 error = "Donne un nom à ce raccourci."
@@ -799,7 +763,7 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
                     externalUrl = if (audioType in setOf("audible", "tunein")) externalUrl.trim() else "",
                     localPlayerPackage = if (audioType in setOf("local", "local_playlist")) playerPackage else "",
                     localPlayerComponent = if (audioType in setOf("local", "local_playlist")) playerComponent else "",
-                    localAudioPaths = if (audioType == "local_playlist") localAudioPaths else emptyList()))
+                    localAudioPaths = if (audioType == "local_playlist") localAudioPaths else emptyList(), tags = normalizeTags(tagText.split(",", ";", "\n"))))
             }
         }) { Text(if (resolving) "Recherche…" else "Enregistrer") } },
         dismissButton = {

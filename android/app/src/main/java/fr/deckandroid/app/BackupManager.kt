@@ -201,6 +201,17 @@ object BackupManager {
     }
 
     private fun applySettings(context: Context, settings: JSONObject) {
+        // Older backups do not encode tags. Keep current tags for matching IDs; an explicit
+        // tag array in a newer archive (including empty) is authoritative.
+        val existingTags = DeckData.playlists(context).associate { it.id to it.tags }
+        val imported = runCatching { JSONArray(settings.optString("playlists", "[]")) }.getOrNull()
+        if (imported != null) {
+            for (i in 0 until imported.length()) {
+                val entry = imported.optJSONObject(i) ?: continue
+                if (!entry.has("tags")) entry.put("tags", JSONArray(existingTags[entry.optString("id")].orEmpty()))
+            }
+            settings.put("playlists", imported.toString())
+        }
         // Restoring an older archive must never discard the active improvement notebook.
         // Keep both texts when they genuinely differ; repeated restores of the same text are idempotent.
         val currentNotes = DeckData.improvementNotes(context)

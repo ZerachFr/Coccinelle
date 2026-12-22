@@ -19,7 +19,8 @@ data class Playlist(
     val externalUrl: String = "",
     val localPlayerPackage: String = "",
     val localPlayerComponent: String = "",
-    val localAudioPaths: List<String> = emptyList()
+    val localAudioPaths: List<String> = emptyList(),
+    val tags: List<String> = emptyList()
 )
 
 data class MusicSlot(val index: Int, val playlistId: String = "")
@@ -55,7 +56,8 @@ object DeckData {
                 imagePath = o.optString("imagePath"), addedAt = o.optLong("addedAt"),
                 lastPlayedAt = o.optLong("lastPlayedAt"), plays = o.optInt("plays"),
                 audioType = o.optString("audioType", "youtube"), localAudioPath = o.optString("localAudioPath"), externalUrl = o.optString("externalUrl"), localPlayerPackage = o.optString("localPlayerPackage"), localPlayerComponent = o.optString("localPlayerComponent"),
-                localAudioPaths = o.optJSONArray("localAudioPaths")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf(String::isNotBlank) } }.orEmpty()
+                localAudioPaths = o.optJSONArray("localAudioPaths")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf(String::isNotBlank) } }.orEmpty(),
+                tags = normalizeTags(o.optJSONArray("tags")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty())
             )
         }.getOrNull()
     }
@@ -81,7 +83,7 @@ object DeckData {
     }
 
     fun savePlaylists(c: Context, items: List<Playlist>) = writeArray(c, PLAYLISTS, JSONArray().apply {
-        items.forEach { p -> put(JSONObject().put("id", p.id).put("name", p.name).put("videoId", p.videoId).put("imagePath", p.imagePath).put("addedAt", p.addedAt).put("lastPlayedAt", p.lastPlayedAt).put("plays", p.plays).put("audioType", p.audioType).put("localAudioPath", p.localAudioPath).put("externalUrl", p.externalUrl).put("localPlayerPackage", p.localPlayerPackage).put("localPlayerComponent", p.localPlayerComponent).put("localAudioPaths", JSONArray(p.localAudioPaths))) }
+        items.forEach { p -> put(JSONObject().put("id", p.id).put("name", p.name).put("videoId", p.videoId).put("imagePath", p.imagePath).put("addedAt", p.addedAt).put("lastPlayedAt", p.lastPlayedAt).put("plays", p.plays).put("audioType", p.audioType).put("localAudioPath", p.localAudioPath).put("externalUrl", p.externalUrl).put("localPlayerPackage", p.localPlayerPackage).put("localPlayerComponent", p.localPlayerComponent).put("localAudioPaths", JSONArray(p.localAudioPaths)).put("tags", JSONArray(normalizeTags(p.tags)))) }
     })
 
     fun setLocalPlayerPackage(c: Context, id: String, packageName: String, component: String = "") {
