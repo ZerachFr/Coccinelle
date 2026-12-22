@@ -40,7 +40,12 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Start clean Android emulator
         run: |
-          echo no | avdmanager create avd --name coccinelle-test -k "system-images;android-35;google_apis;x86_64" --force
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --name coccinelle-test --package "system-images;android-35;google_apis;x86_64" --device pixel_2 --path "$ANDROID_AVD_HOME/coccinelle-test.avd" --force
+          avdmanager list avd
+          ls -la "$ANDROID_AVD_HOME"
+          test -f "$ANDROID_AVD_HOME/coccinelle-test.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds
           "$ANDROID_HOME/emulator/emulator" -accel-check
           nohup "$ANDROID_HOME/emulator/emulator" -avd coccinelle-test -no-window -no-audio -no-snapshot -gpu swiftshader -no-boot-anim -cores 2 -memory 2048 > /tmp/coccinelle-emulator.log 2>&1 &
