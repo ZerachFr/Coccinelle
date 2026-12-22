@@ -22,6 +22,7 @@ class LegacyBackupParserTest {
         val nav = JSONArray(result.settings.getString("nav_slots"))
         assertEquals(1, playlists.length())
         assertEquals("youtube", playlists.getJSONObject(0).getString("audioType"))
+        assertEquals("", playlists.getJSONObject(0).getString("localPlayerPackage"))
         assertEquals(4, playlists.getJSONObject(0).getInt("plays"))
         assertEquals("legacy-music-0", playlists.getJSONObject(0).getString("imagePath"))
         assertArrayEquals(byteArrayOf(1, 2, 3), result.covers.getValue("legacy-music-0"))

@@ -16,7 +16,8 @@ data class Playlist(
     val plays: Int = 0,
     val audioType: String = "youtube",
     val localAudioPath: String = "",
-    val externalUrl: String = ""
+    val externalUrl: String = "",
+    val localPlayerPackage: String = ""
 )
 
 data class MusicSlot(val index: Int, val playlistId: String = "")
@@ -51,7 +52,7 @@ object DeckData {
                 id = o.getString("id"), name = o.optString("name"), videoId = o.optString("videoId"),
                 imagePath = o.optString("imagePath"), addedAt = o.optLong("addedAt"),
                 lastPlayedAt = o.optLong("lastPlayedAt"), plays = o.optInt("plays"),
-                audioType = o.optString("audioType", "youtube"), localAudioPath = o.optString("localAudioPath"), externalUrl = o.optString("externalUrl")
+                audioType = o.optString("audioType", "youtube"), localAudioPath = o.optString("localAudioPath"), externalUrl = o.optString("externalUrl"), localPlayerPackage = o.optString("localPlayerPackage")
             )
         }.getOrNull()
     }
@@ -77,8 +78,13 @@ object DeckData {
     }
 
     fun savePlaylists(c: Context, items: List<Playlist>) = writeArray(c, PLAYLISTS, JSONArray().apply {
-        items.forEach { p -> put(JSONObject().put("id", p.id).put("name", p.name).put("videoId", p.videoId).put("imagePath", p.imagePath).put("addedAt", p.addedAt).put("lastPlayedAt", p.lastPlayedAt).put("plays", p.plays).put("audioType", p.audioType).put("localAudioPath", p.localAudioPath).put("externalUrl", p.externalUrl)) }
+        items.forEach { p -> put(JSONObject().put("id", p.id).put("name", p.name).put("videoId", p.videoId).put("imagePath", p.imagePath).put("addedAt", p.addedAt).put("lastPlayedAt", p.lastPlayedAt).put("plays", p.plays).put("audioType", p.audioType).put("localAudioPath", p.localAudioPath).put("externalUrl", p.externalUrl).put("localPlayerPackage", p.localPlayerPackage)) }
     })
+
+    fun setLocalPlayerPackage(c: Context, id: String, packageName: String) {
+        val current = playlists(c)
+        savePlaylists(c, current.map { if (it.id == id && it.audioType == "local") it.copy(localPlayerPackage = packageName) else it })
+    }
 
     fun saveMusicSlots(c: Context, items: List<MusicSlot>) = writeArray(c, MUSIC_SLOTS, JSONArray().apply {
         items.forEach { put(JSONObject().put("index", it.index).put("playlistId", it.playlistId)) }

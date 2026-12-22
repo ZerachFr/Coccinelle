@@ -35,7 +35,7 @@ android {
     }
 
     buildTypes {
-        getByName("debug") { versionNameSuffix = "-widget2" }
+        getByName("debug") { versionNameSuffix = "-audio3" }
         getByName("release") {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false

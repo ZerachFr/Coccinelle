@@ -62,6 +62,8 @@ private fun Intent.requestedDeckPage(): String? = data?.takeIf {
 class MainActivity : ComponentActivity() {
     private var widgetRequest by mutableStateOf<Pair<String, Long>?>(null)
     private var requestSequence = 0L
+    private var resumeSignal by mutableStateOf(0L)
+    override fun onResume() { super.onResume(); resumeSignal++ }
     private fun acceptWidgetRequest(intent: Intent) {
         intent.requestedDeckPage()?.let { mode ->
             DeckData.setLastPage(this, mode)
@@ -77,7 +79,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         DeckData.seedIfEmpty(this)
         if (savedInstanceState == null) acceptWidgetRequest(intent)
-        setContent { DeckApp(widgetRequest) }
+        setContent { DeckApp(widgetRequest, resumeSignal) }
         lifecycleScope.launch {
             runCatching { DeckWidget().updateAll(this@MainActivity); NavDeckWidget().updateAll(this@MainActivity) }
         }
@@ -86,7 +88,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun DeckApp(widgetRequest: Pair<String, Long>? = null) {
+fun DeckApp(widgetRequest: Pair<String, Long>? = null, resumeSignal: Long = 0L) {
     val context = LocalContext.current
     var restoreUri by remember { mutableStateOf<Uri?>(null) }
     var themeId by remember { mutableStateOf(DeckData.theme(context)) }
@@ -145,6 +147,7 @@ fun DeckApp(widgetRequest: Pair<String, Long>? = null) {
             runCatching { DeckWidget().updateAll(context); NavDeckWidget().updateAll(context) }
         }
     }
+    LaunchedEffect(resumeSignal) { reload() }
     fun openUrl(url: String?) {
         if (url.isNullOrBlank()) {
             Toast.makeText(context, "Renseigne l'adresse ou le lien de cette destination.", Toast.LENGTH_SHORT).show()
@@ -156,12 +159,15 @@ fun DeckApp(widgetRequest: Pair<String, Long>? = null) {
     }
     fun playPlaylist(item: Playlist) {
         val now = System.currentTimeMillis()
-        DeckData.savePlaylists(context, playlists.map { if (it.id == item.id) it.copy(lastPlayedAt = now, plays = it.plays + 1) else it })
+        val latest = DeckData.playlists(context)
+        val fresh = latest.firstOrNull { it.id == item.id } ?: return
+        DeckData.savePlaylists(context, latest.map { if (it.id == item.id) it.copy(lastPlayedAt = now, plays = it.plays + 1) else it })
         reload()
-        launchAudioShortcut(context, item)
+        launchAudioShortcut(context, fresh)
     }
     fun savePlaylist(item: Playlist) {
-        val updated = if (playlists.any { it.id == item.id }) playlists.map { if (it.id == item.id) item else it } else playlists + item
+        val latest = DeckData.playlists(context)
+        val updated = if (latest.any { it.id == item.id }) latest.map { if (it.id == item.id) item else it } else latest + item
         DeckData.savePlaylists(context, updated)
         pendingMusicSlot?.let { slot ->
             DeckData.saveMusicSlots(context, musicSlots.map { if (it.index == slot) it.copy(playlistId = item.id) else it })
@@ -637,6 +643,7 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
     var url by remember(initial?.id) { mutableStateOf(initial?.takeIf { it.audioType == "youtube" }?.let { playlistUrl(it) }.orEmpty()) }
     var imagePath by remember(initial?.id) { mutableStateOf(initial?.imagePath.orEmpty()) }
     var localAudioPath by remember(initial?.id) { mutableStateOf(initial?.localAudioPath.orEmpty()) }
+    var playerPackage by remember(initial?.id) { mutableStateOf(initial?.localPlayerPackage.orEmpty()) }
     var externalUrl by remember(initial?.id) { mutableStateOf(initial?.externalUrl.orEmpty()) }
     var error by remember { mutableStateOf("") }
     var resolving by remember { mutableStateOf(false) }
@@ -683,7 +690,7 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
                         }) { Text("Compléter titre et pochette") }
                         Text("Les playlists publiques ou non répertoriées accessibles sans connexion peuvent être complétées automatiquement. Un titre ou une pochette déjà choisi reste intact.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    "pocketcasts" -> Text("Ouvre Pocket Casts. L'application conserve sa file Up Next et son écoute en cours ; Android ne permet pas actuellement à Coccinelle de forcer directement l'affichage de cet onglet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    "pocketcasts" -> Text("Ouvre Pocket Casts et lui demande de reprendre sa file en cours. Si Android ou Pocket Casts empêche la reprise, l’application reste ouverte pour la lancer manuellement.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     "audible" -> {
                         Text("Sans lien, Coccinelle ouvrira Audible pour retrouver la lecture en cours. Tu peux aussi coller le lien Audible d'un livre pour ouvrir sa fiche directement.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedTextField(externalUrl, { externalUrl = it }, label = { Text("Lien du livre Audible (facultatif)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true)
@@ -691,6 +698,8 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
                     "local" -> {
                         TextButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }) { Text(if (localAudioPath.isBlank()) "Choisir un fichier audio" else "Remplacer le fichier audio") }
                         Text(localAudioPath.substringAfterLast('/').ifBlank { "Aucun fichier sélectionné" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                        Text(if (playerPackage.isBlank()) "Lecteur : choix mémorisé à la prochaine lecture" else "Lecteur choisi : ${localPlayerLabel(context, playerPackage)}", fontWeight = FontWeight.SemiBold)
+                        if (playerPackage.isNotBlank()) TextButton(onClick = { playerPackage = "" }, modifier = Modifier.testTag("reset-local-player")) { Text("Changer de lecteur à la prochaine lecture") }
                         Text("Le fichier est copié dans Coccinelle et inclus dans les sauvegardes ZIP.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -731,7 +740,8 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
                     imagePath = imagePath, addedAt = initial?.addedAt ?: System.currentTimeMillis(),
                     lastPlayedAt = initial?.lastPlayedAt ?: 0, plays = initial?.plays ?: 0,
                     audioType = audioType, localAudioPath = localAudioPath,
-                    externalUrl = if (audioType == "audible") externalUrl.trim() else ""))
+                    externalUrl = if (audioType == "audible") externalUrl.trim() else "",
+                    localPlayerPackage = if (audioType == "local") playerPackage else ""))
             }
         }) { Text(if (resolving) "Recherche…" else "Enregistrer") } },
         dismissButton = {
