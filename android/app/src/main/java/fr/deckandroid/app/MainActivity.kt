@@ -146,6 +146,8 @@ fun DeckApp() {
                         Text(if (pager.currentPage == 0) "8 DISQUES" else "8 ADRESSES", color = Color(0xFFD8E0E5), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                BackupControls(onRestored = ::reload)
                 Spacer(Modifier.height(14.dp))
                 Row(
                     Modifier.fillMaxWidth().background(Color(0xFF28262C), RoundedCornerShape(18.dp)).padding(4.dp),
