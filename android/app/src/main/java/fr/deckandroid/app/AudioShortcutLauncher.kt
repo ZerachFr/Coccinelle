@@ -1,0 +1,82 @@
+package fr.deckandroid.app
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.webkit.MimeTypeMap
+import android.widget.Toast
+import androidx.core.content.FileProvider
+import java.io.File
+
+private const val POCKET_CASTS_PACKAGE = "au.com.shiftyjelly.pocketcasts"
+private const val AUDIBLE_PACKAGE = "com.audible.application"
+
+internal fun isAudibleUrl(raw: String): Boolean = runCatching {
+    val uri = Uri.parse(raw.trim())
+    val host = uri.host.orEmpty().lowercase()
+    uri.scheme.equals("https", ignoreCase = true) && uri.userInfo.isNullOrBlank() &&
+        uri.port in setOf(-1, 443) &&
+        listOf("audible.fr", "audible.com", "audible.co.uk", "audible.de", "audible.ca")
+            .any { host == it || host.endsWith(".$it") }
+}.getOrDefault(false)
+
+internal fun externalWebIntent(raw: String): Intent =
+    Intent(Intent.ACTION_VIEW, Uri.parse(raw)).apply {
+        addCategory(Intent.CATEGORY_BROWSABLE)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+/**
+ * Both the deck and widgets use the same shortcut routing. Opening an app does not force its media
+ * session to play, and a book link only opens a screen that Audible declares it can handle.
+ */
+internal fun audioShortcutIntent(context: Context, item: Playlist): Intent? = when (item.audioType) {
+    "pocketcasts" -> context.packageManager.getLaunchIntentForPackage(POCKET_CASTS_PACKAGE)
+        ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    "audible" -> {
+        if (item.externalUrl.isNotBlank()) {
+            if (!isAudibleUrl(item.externalUrl)) null else {
+                val browserOrApp = externalWebIntent(item.externalUrl.trim())
+                val audibleOnly = Intent(browserOrApp).setPackage(AUDIBLE_PACKAGE)
+                if (audibleOnly.resolveActivity(context.packageManager) != null) audibleOnly else browserOrApp
+            }
+        } else context.packageManager.getLaunchIntentForPackage(AUDIBLE_PACKAGE)
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    "local" -> {
+        val file = File(item.localAudioPath)
+        if (!file.isFile) null else runCatching {
+            val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+            val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "audio/*"
+            val target = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            Intent.createChooser(target, "Lire avec…")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }.getOrNull()
+    }
+    "youtube" -> externalWebIntent(playlistUrl(item))
+    else -> null
+}
+
+internal fun launchAudioShortcut(context: Context, item: Playlist) {
+    val intent = runCatching { audioShortcutIntent(context, item) }.getOrNull()
+    if (intent == null) {
+        val message = when (item.audioType) {
+            "pocketcasts" -> "Pocket Casts n'est pas installé."
+            "audible" -> "Audible ou le lien de ce livre n'est pas disponible."
+            "local" -> "Fichier audio introuvable ou inaccessible."
+            else -> "Raccourci audio indisponible."
+        }
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        return
+    }
+    val opened = runCatching { context.startActivity(intent) }.isSuccess
+    if (!opened) {
+        // If Android rejects a link targeted at the installed Audible app, let the user open
+        // the same validated link through the normal Android app/browser chooser instead.
+        val fallback = item.audioType == "audible" && intent.`package` == AUDIBLE_PACKAGE &&
+            isAudibleUrl(item.externalUrl) &&
+            runCatching { context.startActivity(externalWebIntent(item.externalUrl.trim())) }.isSuccess
+        if (!fallback) Toast.makeText(context, "Aucune application ne peut ouvrir ce raccourci.", Toast.LENGTH_LONG).show()
+    }
+}

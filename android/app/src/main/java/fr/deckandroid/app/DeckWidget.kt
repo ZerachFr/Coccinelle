@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.net.Uri
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,7 +44,7 @@ class NavWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = NavDeckWidget()
 }
 
-/** Eight album tiles. Tapping a populated tile starts YouTube Music via an Android activity PendingIntent. */
+/** Eight audio tiles. Tapping a populated tile opens the same shortcut as the main deck. */
 class DeckWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -55,11 +54,11 @@ class DeckWidget : GlanceAppWidget() {
         val tiles = slots.map { slot ->
             val playlist = playlists[slot.playlistId]
             val bitmap = playlist?.imagePath?.takeIf { it.isNotBlank() }?.let(::loadWidgetThumbnail)
-            Triple(playlist?.name ?: "Ajouter", bitmap, playlist?.takeIf { it.audioType == "youtube" }?.let { playlistUrl(it) })
+            Triple(playlist?.name ?: "Ajouter", bitmap, playlist?.let { runCatching { audioShortcutIntent(context, it) }.getOrNull() })
         }
         val pinned = playlists[DeckData.pinnedMusicWidget(context)]
             ?: slots.firstNotNullOfOrNull { playlists[it.playlistId] }
-        val compactTile = pinned?.let { Triple(it.name, it.imagePath.takeIf { path -> path.isNotBlank() }?.let(::loadWidgetThumbnail), it.takeIf { it.audioType == "youtube" }?.let { playlistUrl(it) }) }
+        val compactTile = pinned?.let { Triple(it.name, it.imagePath.takeIf { path -> path.isNotBlank() }?.let(::loadWidgetThumbnail), runCatching { audioShortcutIntent(context, it) }.getOrNull()) }
             ?: Triple("Choisir une playlist", null, null)
         provideContent {
             AdaptiveWidgetGrid(
@@ -85,11 +84,11 @@ class NavDeckWidget : GlanceAppWidget() {
         val tiles = slots.map { slot ->
             val destination = destinations[slot.destinationId]
             val bitmap = destination?.imagePath?.takeIf { it.isNotBlank() }?.let(::loadWidgetThumbnail)
-            Triple(destination?.name ?: "Ajouter", bitmap, destination?.let { destinationUrl(it) })
+            Triple(destination?.name ?: "Ajouter", bitmap, destination?.let { destinationUrl(it)?.let(::externalWebIntent) })
         }
         val pinned = destinations[DeckData.pinnedNavWidget(context)]
             ?: slots.firstNotNullOfOrNull { destinations[it.destinationId] }
-        val compactTile = pinned?.let { Triple(it.name, it.imagePath.takeIf { path -> path.isNotBlank() }?.let(::loadWidgetThumbnail), destinationUrl(it)) }
+        val compactTile = pinned?.let { Triple(it.name, it.imagePath.takeIf { path -> path.isNotBlank() }?.let(::loadWidgetThumbnail), destinationUrl(it)?.let(::externalWebIntent)) }
             ?: Triple("Choisir une destination", null, null)
         provideContent {
             AdaptiveWidgetGrid(
@@ -108,8 +107,8 @@ class NavDeckWidget : GlanceAppWidget() {
 @androidx.compose.runtime.Composable
 private fun AdaptiveWidgetGrid(
     title: String,
-    tiles: List<Triple<String, Bitmap?, String?>>,
-    compactTile: Triple<String, Bitmap?, String?>,
+    tiles: List<Triple<String, Bitmap?, Intent?>>,
+    compactTile: Triple<String, Bitmap?, Intent?>,
     background: Color,
     pageBackground: Color,
     accent: Color,
@@ -126,7 +125,7 @@ private fun AdaptiveWidgetGrid(
             compact = true,
             bitmap = bitmap,
             background = background,
-            action = target?.let { externalAction(it) }
+            action = target?.let { actionStartActivity(it) }
                 ?: actionStartActivity(Intent(context, MainActivity::class.java))
         )
     } else {
@@ -175,7 +174,7 @@ private fun AdaptiveWidgetGrid(
                             compact = false,
                             bitmap = bitmap,
                             background = background,
-                            action = target?.let { externalAction(it) }
+                            action = target?.let { actionStartActivity(it) }
                                 ?: actionStartActivity(Intent(context, MainActivity::class.java))
                         )
                     }
@@ -212,14 +211,6 @@ private fun WidgetTile(modifier: GlanceModifier, label: String, compact: Boolean
             Text(label, maxLines = if (compact) 1 else 2, style = TextStyle(color = ColorProvider(Color.White), fontSize = if (compact) 10.sp else 11.sp, textAlign = androidx.glance.text.TextAlign.Center))
         }
     }
-}
-
-private fun externalAction(raw: String): androidx.glance.action.Action {
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(raw)).apply {
-        addCategory(Intent.CATEGORY_BROWSABLE)
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    return actionStartActivity(intent)
 }
 
 /** Read small square thumbnails to keep the RemoteViews payload safely below Android's bitmap limit. */

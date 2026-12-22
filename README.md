@@ -51,3 +51,9 @@ Les playlists, destinations, associations aux touches et images sont conservées
 Le bouton **✎ Carnet** est accessible sur les pages Musique, Navigation et dans leurs bibliothèques. Le texte est enregistré progressivement dans le stockage privé de Coccinelle. Quand tu prépares une mise à jour, les commandes **Copier**, **Partager** (sélecteur d’app Android) ou **Exporter** (fichier UTF-8) permettent de transmettre le texte regroupé, uniquement à ton initiative. Rien n’est envoyé automatiquement et les notes restent dans le carnet après l’action.
 
 Le carnet fait partie des sauvegardes ZIP. Restaurer une sauvegarde plus ancienne sans carnet conserve les notes actuelles ; si deux carnets différents sont présents, ils sont regroupés afin de ne perdre aucune idée.
+
+## Raccourcis audio
+
+YouTube Music tente de compléter les champs vides à partir de l'en-tête de la playlist ou de l'album, et ne remplace jamais un titre ni une pochette déjà renseignés. Le bouton **Compléter titre et pochette** permet de faire l'essai avant l'enregistrement. Cette récupération sans connexion dépend des données publiques disponibles sur YouTube Music ; une playlist privée ou une réponse indisponible doit être complétée manuellement. Aucun accès au compte YouTube n'est demandé.
+
+Les widgets et l'écran Musique utilisent le même lanceur : Pocket Casts s'ouvre sur son application, Audible essaie d'ouvrir le lien facultatif dans l'application si Android le permet et les fichiers locaux utilisent le sélecteur de lecteurs Android. Coccinelle ne peut pas garantir la reprise automatique d'un média ou de la file Up Next des applications tierces.

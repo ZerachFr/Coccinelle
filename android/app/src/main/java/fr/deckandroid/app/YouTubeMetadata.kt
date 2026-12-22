@@ -14,32 +14,25 @@ import java.net.URL
 import java.util.UUID
 
 object YouTubeMetadata {
-    suspend fun fetch(context: Context, listId: String): Pair<String, String>? = withContext(Dispatchers.IO) {
+    suspend fun fetch(context: Context, listId: String, needImage: Boolean = true): Pair<String, String>? = withContext(Dispatchers.IO) {
         runCatching {
+            require(listId.matches(Regex("[A-Za-z0-9_-]{10,128}"))) { "Identifiant de playlist invalide" }
             val playlist = requestBrowse("VL$listId") ?: return@runCatching null
-            val firstTrack = findObject(playlist) { it.has("musicResponsiveListItemRenderer") }
-                ?.optJSONObject("musicResponsiveListItemRenderer") ?: return@runCatching null
+            var info = YouTubePlaylistParser.parse(playlist)
 
-            // YouTube Music exposes the album as a separate browse endpoint in the first track's menu.
-            val albumId = findAlbumBrowseId(firstTrack)
-            val albumPage = albumId?.let { requestBrowse(it) }
-            val header = albumPage?.let { findObject(it) { obj -> obj.has("musicDetailHeaderRenderer") } }
-                ?.optJSONObject("musicDetailHeaderRenderer")
-
-            val albumTitle = header?.optJSONObject("title")?.optJSONArray("runs")
-                ?.optJSONObject(0)?.optString("text").orEmpty()
-            val albumImage = largestThumbnail(header?.optJSONObject("thumbnail")
-                ?.optJSONObject("musicThumbnailRenderer")?.optJSONObject("thumbnail")?.optJSONArray("thumbnails"))
-
-            val trackTitle = firstTrack.optJSONArray("flexColumns")?.optJSONObject(0)
-                ?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
-                ?.optJSONObject("text")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text").orEmpty()
-            val trackImage = largestThumbnail(firstTrack.optJSONObject("thumbnail")
-                ?.optJSONObject("musicThumbnailRenderer")?.optJSONObject("thumbnail")?.optJSONArray("thumbnails"))
-
-            val chosenTitle = albumTitle.ifBlank { trackTitle }
-            val chosenImage = (if (albumImage.isNotBlank()) albumImage else trackImage)
-            if (chosenTitle.isBlank()) null else chosenTitle to download(context, chosenImage)
+            // Album playlists can expose a canonical album browse ID in a track menu.
+            // Use this only for album playlists, never to rename an ordinary playlist.
+            if (listId.startsWith("OLAK5uy") && (info?.title.isNullOrBlank() || (needImage && info?.imageUrl.isNullOrBlank()))) {
+                val track = findObject(playlist) { it.has("musicResponsiveListItemRenderer") }?.optJSONObject("musicResponsiveListItemRenderer")
+                val albumId = findAlbumBrowseId(track)?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,128}")) }
+                val album = runCatching { albumId?.let { requestBrowse(it) }?.let(YouTubePlaylistParser::parse) }.getOrNull()
+                if (album != null) info = YouTubePlaylistInfo(
+                    info?.title.orEmpty().ifBlank { album.title },
+                    info?.imageUrl.orEmpty().ifBlank { album.imageUrl }
+                )
+            }
+            val resolved = info ?: return@runCatching null
+            resolved.title to if (needImage) download(context, resolved.imageUrl) else ""
         }.getOrNull()
     }
 
@@ -49,6 +42,7 @@ object YouTubeMetadata {
             connectTimeout = 10000
             readTimeout = 15000
             doOutput = true
+            instanceFollowRedirects = false
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("User-Agent", "Mozilla/5.0")
         }
@@ -58,7 +52,8 @@ object YouTubeMetadata {
                     .put("clientName", "WEB_REMIX").put("clientVersion", "1.20251201.01.00")))
                 .put("browseId", browseId)
             connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-            connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+            if (connection.responseCode !in 200..299) null
+            else connection.inputStream.use { JSONObject(readBounded(it, 5 * 1024 * 1024).toString(Charsets.UTF_8)) }
         } finally {
             connection.disconnect()
         }
@@ -101,26 +96,43 @@ object YouTubeMetadata {
         return null
     }
 
-    private fun largestThumbnail(items: JSONArray?): String {
-        if (items == null || items.length() == 0) return ""
-        return items.optJSONObject(items.length() - 1)?.optString("url").orEmpty()
+    private fun readBounded(input: java.io.InputStream, limit: Int): ByteArray {
+        val data = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            require(data.size() + count <= limit) { "Réponse trop volumineuse" }
+            data.write(buffer, 0, count)
+        }
+        return data.toByteArray()
     }
 
     private fun download(context: Context, imageUrl: String): String {
-        if (imageUrl.isBlank()) return ""
+        if (!YouTubePlaylistParser.isTrustedThumbnail(imageUrl)) return ""
         return runCatching {
             val connection = (URL(imageUrl).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 8000
                 readTimeout = 10000
+                instanceFollowRedirects = false
             }
-            val bitmap = connection.inputStream.use { BitmapFactory.decodeStream(it) } ?: return@runCatching ""
-            connection.disconnect()
+            val bytes = try {
+                require(connection.responseCode in 200..299)
+                connection.inputStream.use { readBounded(it, 8 * 1024 * 1024) }
+            } finally { connection.disconnect() }
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            require(bounds.outWidth > 0 && bounds.outHeight > 0)
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
+            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+                ?: return@runCatching ""
             val side = minOf(bitmap.width, bitmap.height)
             val square = Bitmap.createBitmap(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side)
             val scaled = Bitmap.createScaledBitmap(square, 512, 512, true)
             val dir = File(context.filesDir, "covers").apply { mkdirs() }
             val file = File(dir, "${UUID.randomUUID()}.jpg")
-            FileOutputStream(file).use { scaled.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+            FileOutputStream(file).use { check(scaled.compress(Bitmap.CompressFormat.JPEG, 88, it)) }
             if (scaled !== square) scaled.recycle()
             if (square !== bitmap) square.recycle()
             bitmap.recycle()

@@ -1,4 +1,4 @@
-name: Navigation UI regression test
+name: Coccinelle Android UI regression tests
 
 on:
   workflow_dispatch:
@@ -31,6 +31,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
+      - name: Compile instrumented tests before starting emulator
+        run: gradle --no-daemon :app:assembleDebugAndroidTest
       - name: Enable hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -38,14 +40,38 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Start clean Android emulator
         run: |
-          echo no | avdmanager create avd --name coccinelle-test -k "system-images;android-35;google_apis;x86_64" --force
-          nohup emulator -avd coccinelle-test -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/coccinelle-emulator.log 2>&1 &
-          timeout 240 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --name coccinelle-test --package "system-images;android-35;google_apis;x86_64" --device pixel_2 --path "$ANDROID_AVD_HOME/coccinelle-test.avd" --force
+          avdmanager list avd
+          ls -la "$ANDROID_AVD_HOME"
+          test -f "$ANDROID_AVD_HOME/coccinelle-test.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          nohup "$ANDROID_HOME/emulator/emulator" -avd coccinelle-test -no-window -no-audio -no-snapshot -gpu swiftshader -no-boot-anim -cores 2 -memory 2048 > /tmp/coccinelle-emulator.log 2>&1 &
+          emulator_pid=$!
+          booted=false
+          for i in $(seq 1 100); do
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then
+              cat /tmp/coccinelle-emulator.log
+              exit 1
+            fi
+            if [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then
+              booted=true
+              break
+            fi
+            sleep 3
+          done
+          if [ "$booted" != true ]; then
+            adb devices -l
+            cat /tmp/coccinelle-emulator.log
+            exit 1
+          fi
           adb shell input keyevent 82
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
-      - name: Run slot regression test on Android
+      - name: Run instrumented tests on Android
         run: gradle --no-daemon :app:connectedDebugAndroidTest
       - name: Upload UI test reports
         if: always()
