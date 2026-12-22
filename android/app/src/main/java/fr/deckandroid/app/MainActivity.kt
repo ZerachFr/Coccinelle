@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -209,7 +210,7 @@ fun DeckApp() {
                                 modifier = Modifier.weight(1f),
                                 titles = (1..8).map { n -> playlists.firstOrNull { it.id == musicSlots.first { s -> s.index == n }.playlistId }?.name ?: "Ajouter une liste" },
                                 images = (1..8).map { n -> playlists.firstOrNull { it.id == musicSlots.first { s -> s.index == n }.playlistId }?.imagePath.orEmpty() },
-                                accent = palette.musicTile,
+                                accent = palette.musicTile, slotPrefix = "music",
                                 onTap = { n ->
                                     val p = playlists.firstOrNull { it.id == musicSlots.first { s -> s.index == n }.playlistId }
                                     if (p == null) assignMusicSlot = n else playPlaylist(p)
@@ -228,20 +229,14 @@ fun DeckApp() {
                                 modifier = Modifier.weight(1f),
                                 titles = (1..8).map { n -> destinations.firstOrNull { it.id == navSlots.first { s -> s.index == n }.destinationId }?.name ?: "Ajouter une destination" },
                                 images = (1..8).map { n -> destinations.firstOrNull { it.id == navSlots.first { s -> s.index == n }.destinationId }?.imagePath.orEmpty() },
-                                accent = palette.navigationTile,
+                                accent = palette.navigationTile, slotPrefix = "nav",
                                 onTap = { n ->
                                     val d = destinations.firstOrNull { it.id == navSlots.first { s -> s.index == n }.destinationId }
                                     if (d == null) assignNavSlot = n else openUrl(destinationUrl(d))
                                 },
-                                onLong = { n ->
-                                    val destination = destinations.firstOrNull { it.id == navSlots.first { slot -> slot.index == n }.destinationId }
-                                    if (destination == null) {
-                                        pendingNavSlot = n
-                                        addingDestination = true
-                                    } else {
-                                        editingDestination = destination
-                                    }
-                                }
+                                // A slot only references the library: edit/remove assignments here,
+                                // never open the destructive destination editor from a deck tile.
+                                onLong = { n -> assignNavSlot = n }
                             )
                         }
                     }
@@ -388,6 +383,7 @@ private fun SlotGrid(
     titles: List<String>,
     images: List<String>,
     accent: Color,
+    slotPrefix: String,
     onTap: (Int) -> Unit,
     onLong: (Int) -> Unit
 ) {
@@ -396,7 +392,7 @@ private fun SlotGrid(
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 repeat(2) { col ->
                     val index = row * 2 + col
-                    DeckTile(index + 1, titles[index], images[index], accent, Modifier.weight(1f), { onTap(index + 1) }, { onLong(index + 1) })
+                    DeckTile(index + 1, titles[index], images[index], accent, Modifier.weight(1f).testTag("$slotPrefix-slot-${index + 1}"), { onTap(index + 1) }, { onLong(index + 1) })
                 }
             }
             if (row < 3) Spacer(Modifier.height(8.dp))
@@ -704,6 +700,7 @@ private fun DestinationEditorDialog(initial: Destination?, onDismiss: () -> Unit
     var abrpLink by remember(initial?.id) { mutableStateOf(initial?.abrpLink.orEmpty()) }
     var imagePath by remember(initial?.id) { mutableStateOf(initial?.imagePath.orEmpty()) }
     var error by remember { mutableStateOf("") }
+    var confirmDelete by remember(initial?.id) { mutableStateOf(false) }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) runCatching { imagePath = saveCoverImage(context, uri) }.onFailure { error = "Impossible de lire cette image." }
     }
@@ -749,11 +746,20 @@ private fun DestinationEditorDialog(initial: Destination?, onDismiss: () -> Unit
         }) { Text("Enregistrer") } },
         dismissButton = {
             Row {
-                if (initial != null) TextButton(onClick = { onDelete(initial) }) { Text("Supprimer") }
+                if (initial != null) TextButton(onClick = { confirmDelete = true }) { Text("Supprimer de la bibliothèque") }
                 TextButton(onClick = onDismiss) { Text("Annuler") }
             }
         }
     )
+    if (confirmDelete && initial != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Supprimer cette adresse ?") },
+            text = { Text("Cette adresse sera supprimée de la bibliothèque et retirée de toutes les touches qui l’utilisent. Pour libérer seulement une touche, fais un appui long dessus puis choisis « Emplacement vide ».") },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete(initial) }) { Text("Supprimer définitivement") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annuler") } }
+        )
+    }
 }
 
 @Composable
