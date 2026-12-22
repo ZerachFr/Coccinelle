@@ -51,3 +51,10 @@ Le carnet fait partie des sauvegardes ZIP. Restaurer une sauvegarde plus ancienn
 YouTube Music tente de compléter les champs vides à partir de l'en-tête de la playlist ou de l'album, et ne remplace jamais un titre ni une pochette déjà renseignés. Le bouton **Compléter titre et pochette** permet de faire l'essai avant l'enregistrement. Cette récupération sans connexion dépend des données publiques disponibles sur YouTube Music ; une playlist privée ou une réponse indisponible doit être complétée manuellement. Aucun accès au compte YouTube n'est demandé.
 
 Les widgets et l'écran Musique utilisent le même lanceur : Pocket Casts s'ouvre sur son application, Audible essaie d'ouvrir le lien facultatif dans l'application si Android le permet et les fichiers locaux utilisent le sélecteur de lecteurs Android. Coccinelle ne peut pas garantir la reprise automatique d'un média ou de la file Up Next des applications tierces.
+
+## Retours des essais sur téléphone
+
+- Dans les grands widgets, toucher le titre/bordure ouvre la page Musique ou Navigation correspondante, même si Coccinelle est déjà ouverte. Les touches chargées gardent leurs propres raccourcis ; en format compact, la touche unique reste le raccourci.
+- Le bouton « Carnet d’améliorations » est visible en haut des pages et bibliothèques, sous la barre système. La version installée apparaît à sa gauche (version d’essai suffixée `-widget2`).
+- L’ouverture audio du widget passe par Coccinelle, qui transmet un URI FileProvider avec les droits de lecture au sélecteur Android. Un fichier inaccessible affiche un message ; une application de lecture compatible est nécessaire.
+- Un appui long sur une destination affectée permet de choisir son navigateur puis de changer/libérer l’emplacement. Le navigateur est un réglage de la destination dans la bibliothèque, donc commun à tous les emplacements qui l'utilisent. ABRP nécessite un lien enregistré, Maps/Waze une adresse.

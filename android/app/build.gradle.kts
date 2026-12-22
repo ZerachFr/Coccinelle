@@ -35,6 +35,7 @@ android {
     }
 
     buildTypes {
+        getByName("debug") { versionNameSuffix = "-widget2" }
         getByName("release") {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false

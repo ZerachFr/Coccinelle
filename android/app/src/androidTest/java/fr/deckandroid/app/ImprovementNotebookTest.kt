@@ -33,7 +33,7 @@ class ImprovementNotebookTest {
             DeckData.saveImprovementNotes(context, "")
             DeckData.setLastPage(context, "music")
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                compose.onNodeWithTag("open-improvement-notebook").assertIsDisplayed().performClick()
+                compose.onNodeWithText("✎ Carnet d’améliorations").assertIsDisplayed().performClick()
                 compose.onNodeWithTag("improvement-notebook-text").performTextReplacement(note)
                 compose.onNodeWithText("Fermer").performClick()
                 compose.waitForIdle()

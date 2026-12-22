@@ -36,6 +36,13 @@ class NavigationSlotsTest {
                 compose.onNodeWithTag("nav-slot-1").assertIsDisplayed()
                 compose.onNodeWithTag("nav-slot-1").performTouchInput { longClick() }
                 compose.onNodeWithText("Charger la destination 1").assertIsDisplayed()
+                compose.onNodeWithTag("nav-app-waze").assertIsDisplayed().performClick()
+                compose.waitForIdle()
+                assertEquals(first.copy(app = "waze"), DeckData.destinations(context).first())
+                assertEquals(first.id, DeckData.navSlots(context).first { it.index == 2 }.destinationId)
+                compose.onNodeWithTag("nav-slot-1").performTouchInput { longClick() }
+                compose.onNodeWithTag("nav-app-maps").performClick()
+                compose.onNodeWithTag("nav-slot-1").performTouchInput { longClick() }
                 compose.onNodeWithText("Emplacement vide").performClick()
                 compose.waitForIdle()
                 assertEquals(library, DeckData.destinations(context))

@@ -1,6 +1,9 @@
 package fr.deckandroid.app
 
+import android.content.ClipData
 import android.content.Context
+import android.app.Activity
+import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
 import android.webkit.MimeTypeMap
@@ -50,7 +53,9 @@ internal fun audioShortcutIntent(context: Context, item: Playlist): Intent? = wh
             val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "audio/*"
             val target = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .apply { clipData = ClipData.newRawUri("Audio Coccinelle", uri) }
             Intent.createChooser(target, "Lire avec…")
+                .apply { clipData = target.clipData }
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }.getOrNull()
     }
@@ -78,5 +83,24 @@ internal fun launchAudioShortcut(context: Context, item: Playlist) {
             isAudibleUrl(item.externalUrl) &&
             runCatching { context.startActivity(externalWebIntent(item.externalUrl.trim())) }.isSuccess
         if (!fallback) Toast.makeText(context, "Aucune application ne peut ouvrir ce raccourci.", Toast.LENGTH_LONG).show()
+    }
+}
+
+/** The widget's PendingIntent opens our own activity, not a nested external chooser.
+ * FileProvider access is granted by Coccinelle itself when launching the player. */
+internal fun widgetAudioIntent(context: Context, playlistId: String): Intent = Intent(context, WidgetAudioActivity::class.java).apply {
+    action = "fr.deckandroid.app.PLAY_WIDGET_AUDIO"
+    data = Uri.Builder().scheme("coccinelle").authority("audio").appendPath(playlistId).build()
+    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+}
+
+class WidgetAudioActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val id = intent.data?.takeIf { it.scheme == "coccinelle" && it.authority == "audio" }?.lastPathSegment
+        val item = DeckData.playlists(this).firstOrNull { it.id == id }
+        if (item == null) Toast.makeText(this, "Ce raccourci audio n’existe plus.", Toast.LENGTH_LONG).show()
+        else launchAudioShortcut(this, item)
+        finish()
     }
 }

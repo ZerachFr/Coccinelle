@@ -49,11 +49,35 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
 
+internal fun deckPageIntent(context: Context, mode: String) = Intent(context, MainActivity::class.java).apply {
+    action = "fr.deckandroid.app.OPEN_DECK"
+    data = Uri.Builder().scheme("coccinelle").authority("deck").appendPath(mode).build()
+    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+}
+
+private fun Intent.requestedDeckPage(): String? = data?.takeIf {
+    action == "fr.deckandroid.app.OPEN_DECK" && it.scheme == "coccinelle" && it.authority == "deck"
+}?.lastPathSegment?.takeIf { it == "music" || it == "nav" }
+
 class MainActivity : ComponentActivity() {
+    private var widgetRequest by mutableStateOf<Pair<String, Long>?>(null)
+    private var requestSequence = 0L
+    private fun acceptWidgetRequest(intent: Intent) {
+        intent.requestedDeckPage()?.let { mode ->
+            DeckData.setLastPage(this, mode)
+            widgetRequest = mode to ++requestSequence
+        }
+    }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        acceptWidgetRequest(intent)
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DeckData.seedIfEmpty(this)
-        setContent { DeckApp() }
+        if (savedInstanceState == null) acceptWidgetRequest(intent)
+        setContent { DeckApp(widgetRequest) }
         lifecycleScope.launch {
             runCatching { DeckWidget().updateAll(this@MainActivity); NavDeckWidget().updateAll(this@MainActivity) }
         }
@@ -62,7 +86,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun DeckApp() {
+fun DeckApp(widgetRequest: Pair<String, Long>? = null) {
     val context = LocalContext.current
     var restoreUri by remember { mutableStateOf<Uri?>(null) }
     var themeId by remember { mutableStateOf(DeckData.theme(context)) }
@@ -100,6 +124,14 @@ fun DeckApp() {
     var pendingNavSlot by remember { mutableStateOf<Int?>(null) }
     val pager = rememberPagerState(initialPage = if (DeckData.lastPage(context) == "nav") 1 else 0) { 2 }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(widgetRequest) {
+        widgetRequest?.let { (mode, _) ->
+            library = null
+            assignMusicSlot = null
+            assignNavSlot = null
+            pager.scrollToPage(if (mode == "nav") 1 else 0)
+        }
+    }
     val musicBg = Brush.linearGradient(listOf(palette.backgroundTop, palette.musicTile.copy(alpha = .42f), palette.backgroundMiddle, palette.backgroundBottom))
     val navBg = Brush.linearGradient(listOf(palette.backgroundTop, palette.navigationTile.copy(alpha = .42f), palette.backgroundMiddle, palette.backgroundBottom))
 
@@ -159,10 +191,12 @@ fun DeckApp() {
         onSurfaceVariant = palette.muted, outline = palette.border
     )) {
         CompositionLocalProvider(LocalDeckPalette provides palette) {
-        Column(Modifier.fillMaxSize().background(palette.backgroundTop)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { showNotebook = true }, modifier = Modifier.testTag("open-improvement-notebook")) {
-                    Text("✎ Carnet", color = palette.accent, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.fillMaxSize().background(palette.backgroundTop).systemBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty() }
+                Text("v$version", color = palette.muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+                Button(onClick = { showNotebook = true }, modifier = Modifier.testTag("open-improvement-notebook")) {
+                    Text("✎ Carnet d’améliorations", fontWeight = FontWeight.SemiBold)
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -331,6 +365,12 @@ fun DeckApp() {
         AssignmentDialog(
             title = "Charger la destination $slot", emptyLabel = "Emplacement vide",
             entries = destinations.map { it.id to it.name }, currentId = navSlots.first { it.index == slot }.destinationId,
+            currentDestination = destinations.firstOrNull { it.id == navSlots.first { s -> s.index == slot }.destinationId },
+            onChangeNavigationApp = { destination, app ->
+                DeckData.saveDestinations(context, destinations.map { if (it.id == destination.id) it.copy(app = app) else it })
+                reload()
+                assignNavSlot = null
+            },
             onPick = { id -> DeckData.saveNavSlots(context, navSlots.map { if (it.index == slot) it.copy(destinationId = id) else it }); assignNavSlot = null; reload() },
             onAdd = { pendingNavSlot = slot; assignNavSlot = null; addingDestination = true },
             onDismiss = { assignNavSlot = null }
@@ -536,13 +576,30 @@ private fun LibraryCard(title: String, subtitle: String, imagePath: String, onEd
 @Composable
 private fun AssignmentDialog(
     title: String, emptyLabel: String, entries: List<Pair<String, String>>, currentId: String,
-    onPick: (String) -> Unit, onAdd: () -> Unit, onDismiss: () -> Unit
+    onPick: (String) -> Unit, onAdd: () -> Unit, onDismiss: () -> Unit,
+    currentDestination: Destination? = null, onChangeNavigationApp: ((Destination, String) -> Unit)? = null
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                if (currentDestination != null && onChangeNavigationApp != null) {
+                    item {
+                        Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                            Text("Application de guidage", fontWeight = FontWeight.Bold)
+                            Text("Ce choix s’applique à cette destination dans tous ses emplacements.", style = MaterialTheme.typography.bodySmall)
+                            listOf("maps" to "Google Maps", "waze" to "Waze", "abrp" to "ABRP").forEach { (key, label) ->
+                                val enabled = destinationUrl(currentDestination.copy(app = key)) != null
+                                TextButton(onClick = { onChangeNavigationApp(currentDestination, key) }, enabled = enabled, modifier = Modifier.testTag("nav-app-$key")) {
+                                    Text((if (currentDestination.app == key) "✓  " else "") + label + if (!enabled) " (lien ou adresse manquant)" else "")
+                                }
+                            }
+                            HorizontalDivider()
+                            Text("Changer l’emplacement", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
                 item { TextButton(onClick = { onPick("") }) { Text(emptyLabel) } }
                 items(entries) { entry ->
                     TextButton(onClick = { onPick(entry.first) }, modifier = Modifier.fillMaxWidth()) {
