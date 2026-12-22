@@ -14,11 +14,13 @@ Ce dépôt contient le projet Android natif de Deck, ainsi qu'une compilation au
 - Données locales, sans compte Claude ni serveur.
 - Bibliothèques vierges au premier démarrage : aucun lien de playlist ni aucune adresse personnelle n'est embarqué dans le code ou publié sur GitHub.
 
-## Générer l'APK sans Android Studio
+## Générer et mettre à jour l’APK sans Android Studio
 
-Dans GitHub, ouvrir **Actions** puis **Debug CI** pour compiler et tester les branches de travail. L’artefact debug est exclusivement destiné aux essais ; il ne remplace pas nécessairement une installation signée existante.
+**Pour une installation durable sur le téléphone, ne pas utiliser les artefacts debug.** Les tests debug utilisent une clé Android éphémère créée par le runner GitHub, ce qui empêche Android de mettre à jour une précédente installation signée avec une autre clé. Voir [Mises à jour Android et signature permanente](docs/installable-apk.md) pour la configuration initiale unique.
 
-La compilation release **Build Deck APK** utilise la clé de signature permanente et le numéro de version automatique déjà configurés sur `main`. Elle s'exécute sur cette branche (ou sur déclenchement manuel autorisé), pas sur chaque branche de travail. Les secrets de signature ne sont ni nécessaires aux tests debug ni intégrés au dépôt.
+Le workflow **Build Coccinelle APK** produit l’APK durable : même identifiant `fr.deckandroid.app`, numéro de version croissant à chaque nouvelle exécution (`github.run_number` de ce workflow unique), même certificat permanent contrôlé avant le dépôt de l’artefact. Après configuration, il suffit d’ouvrir Actions, de déclencher manuellement ce workflow sur la branche de travail voulue et de télécharger l’artefact `Coccinelle-installable-…`. Rien n’est publié comme GitHub Release.
+
+**Debug CI** et **Coccinelle Android UI regression tests** restent indépendants et n’ont besoin d’aucune clé de signature permanente. Ils compilent et testent uniquement la branche de travail.
 
 ## Versions de construction
 
