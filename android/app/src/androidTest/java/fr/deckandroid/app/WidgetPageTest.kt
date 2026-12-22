@@ -24,7 +24,9 @@ class WidgetPageTest {
             val nav = deckPageIntent(context, "nav")
             val music = deckPageIntent(context, "music")
             assertNotEquals(nav.data, music.data)
-            ActivityScenario.launch<MainActivity>(nav).use {
+            ActivityScenario.launch<MainActivity>(nav).use { scenario ->
+                var originalActivity: MainActivity? = null
+                scenario.onActivity { originalActivity = it }
                 compose.onNodeWithTag("nav-slot-1").assertIsDisplayed()
                 compose.onNodeWithText("Bibliothèque  ›").performClick()
                 compose.onNodeWithText("Bibliothèque GPS").assertIsDisplayed()
@@ -32,6 +34,7 @@ class WidgetPageTest {
                 compose.waitUntil(5_000) { DeckData.lastPage(context) == "music" }
                 compose.onNodeWithTag("music-slot-1").assertIsDisplayed()
                 compose.onNodeWithTag("open-improvement-notebook").assertIsDisplayed()
+                scenario.onActivity { assertSame("Widget should reuse the same task and activity", originalActivity, it) }
             }
         } finally { DeckData.setLastPage(context, original) }
     }
