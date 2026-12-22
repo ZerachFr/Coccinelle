@@ -107,3 +107,47 @@ internal fun PlaylistAssignmentDialog(palette: DeckPalette, title: String, items
         }
     }
 }
+
+
+@Composable
+internal fun PlaylistTagEditor(selected: List<String>, onChange: (List<String>) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var catalogue by remember { mutableStateOf(DeckData.tagCatalogue(context)) }
+    var creating by remember { mutableStateOf(false) }
+    var draft by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    val keys = selected.map(::tagKey).toSet()
+    Text("Tags · ${selected.size}/$MAX_TAGS_PER_PLAYLIST", fontWeight = FontWeight.SemiBold)
+    if (selected.isNotEmpty()) Text(selected.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+    if (selected.size > MAX_TAGS_PER_PLAYLIST) Text("Les anciens tags sont conservés. Retire-en avant d’en ajouter.", style = MaterialTheme.typography.bodySmall)
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().testTag("playlist-tags")) {
+        items(mergeTags(selected, catalogue), key = ::tagKey) { tag ->
+            val key = tagKey(tag)
+            FilterChip(selected = key in keys, enabled = key in keys || selected.size < MAX_TAGS_PER_PLAYLIST,
+                onClick = { onChange(if (key in keys) selected.filterNot { tagKey(it) == key } else selected + tag) },
+                label = { Text(tag, maxLines = 1) }, modifier = Modifier.testTag("choose-tag-$key"))
+        }
+    }
+    TextButton(onClick = { draft = ""; error = ""; creating = true }, modifier = Modifier.testTag("create-tag")) { Text("+ Nouveau tag") }
+    if (catalogue.size >= MAX_TAG_CATALOGUE) Text("Catalogue complet : ${catalogue.size} tags. Les anciens tags restent disponibles.", style = MaterialTheme.typography.bodySmall)
+    if (creating) AlertDialog(onDismissRequest = { creating = false }, title = { Text("Nouveau tag") }, text = {
+        Column {
+            OutlinedTextField(draft, { draft = it.take(100); error = "" }, singleLine = true, label = { Text("Nom du tag") }, modifier = Modifier.testTag("new-tag-name"))
+            Text("Réutilisable sur toutes les playlists · 32 caractères maximum", style = MaterialTheme.typography.bodySmall)
+            if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+        }
+    }, confirmButton = { TextButton(onClick = {
+        val clean = normalizeTags(listOf(draft)).firstOrNull()
+        if (clean == null) error = "Saisis un nom."
+        else if (clean.length > MAX_NEW_TAG_LENGTH) error = "32 caractères maximum."
+        else {
+            val tag = DeckData.createTag(context, clean)
+            if (tag == null) error = "Catalogue complet. Choisis un tag existant."
+            else {
+                catalogue = DeckData.tagCatalogue(context)
+                if (selected.size < MAX_TAGS_PER_PLAYLIST && tagKey(tag) !in keys) onChange(selected + tag)
+                creating = false
+            }
+        }
+    }) { Text("Créer") } }, dismissButton = { TextButton(onClick = { creating = false }) { Text("Annuler") } })
+}

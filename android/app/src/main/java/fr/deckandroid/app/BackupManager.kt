@@ -27,6 +27,7 @@ object BackupManager {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val settings = JSONObject()
         prefs.all.forEach { (key, value) -> settings.put(key, value) }
+        settings.put(DeckData.TAG_CATALOGUE, JSONArray(DeckData.tagCatalogue(context)).toString())
 
         val imageMap = JSONObject()
         val imageFiles = linkedMapOf<String, File>()
@@ -212,6 +213,8 @@ object BackupManager {
             }
             settings.put("playlists", imported.toString())
         }
+        val importedTags = imported?.let { a -> (0 until a.length()).flatMap { i -> a.optJSONObject(i)?.optJSONArray("tags")?.let { t -> (0 until t.length()).map { t.optString(it) } }.orEmpty() } }.orEmpty()
+        settings.put(DeckData.TAG_CATALOGUE, JSONArray(mergeTags(DeckData.tagCatalogue(context), parseTagCatalogue(settings.optString(DeckData.TAG_CATALOGUE, "[]")), importedTags)).toString())
         // Restoring an older archive must never discard the active improvement notebook.
         // Keep both texts when they genuinely differ; repeated restores of the same text are idempotent.
         val currentNotes = DeckData.improvementNotes(context)

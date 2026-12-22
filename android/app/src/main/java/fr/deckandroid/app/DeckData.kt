@@ -48,6 +48,7 @@ object DeckData {
     private const val PINNED_NAV = "pinned_nav_widget"
     private const val THEME = "theme_id"
     internal const val IMPROVEMENT_NOTES = "improvement_notes"
+    internal const val TAG_CATALOGUE = "tag_catalogue"
 
     fun playlists(c: Context): List<Playlist> = readArray(c, PLAYLISTS).mapNotNull { o ->
         runCatching {
@@ -82,9 +83,28 @@ object DeckData {
         return (1..8).map { n -> NavSlot(n, stored.firstOrNull { it.optInt("index") == n }?.optString("destinationId", "") ?: "") }
     }
 
-    fun savePlaylists(c: Context, items: List<Playlist>) = writeArray(c, PLAYLISTS, JSONArray().apply {
+    fun tagCatalogue(c: Context): List<String> = mergeTags(
+        parseTagCatalogue(c.getSharedPreferences(PREFS, 0).getString(TAG_CATALOGUE, "[]") ?: "[]"),
+        playlists(c).flatMap { it.tags }, suggestedTags
+    )
+
+    /** A confirmed creation survives even when no playlist uses that tag. */
+    fun createTag(c: Context, value: String): String? {
+        val clean = normalizeTags(listOf(value)).firstOrNull() ?: return null
+        val catalogue = tagCatalogue(c)
+        catalogue.firstOrNull { tagKey(it) == tagKey(clean) }?.let { return it }
+        if (clean.length > MAX_NEW_TAG_LENGTH || catalogue.size >= MAX_TAG_CATALOGUE) return null
+        c.getSharedPreferences(PREFS, 0).edit().putString(TAG_CATALOGUE, JSONArray(catalogue + clean).toString()).apply()
+        return clean
+    }
+
+    fun savePlaylists(c: Context, items: List<Playlist>) {
+        val catalogue = mergeTags(tagCatalogue(c), items.flatMap { it.tags })
+        c.getSharedPreferences(PREFS, 0).edit().putString(TAG_CATALOGUE, JSONArray(catalogue).toString()).apply()
+        writeArray(c, PLAYLISTS, JSONArray().apply {
         items.forEach { p -> put(JSONObject().put("id", p.id).put("name", p.name).put("videoId", p.videoId).put("imagePath", p.imagePath).put("addedAt", p.addedAt).put("lastPlayedAt", p.lastPlayedAt).put("plays", p.plays).put("audioType", p.audioType).put("localAudioPath", p.localAudioPath).put("externalUrl", p.externalUrl).put("localPlayerPackage", p.localPlayerPackage).put("localPlayerComponent", p.localPlayerComponent).put("localAudioPaths", JSONArray(p.localAudioPaths)).put("tags", JSONArray(normalizeTags(p.tags)))) }
-    })
+        })
+    }
 
     fun setLocalPlayerPackage(c: Context, id: String, packageName: String, component: String = "") {
         val current = playlists(c)

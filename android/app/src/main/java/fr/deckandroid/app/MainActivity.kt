@@ -603,7 +603,7 @@ private fun parseYouTubeShortcut(raw: String): Pair<String, String>? = runCatchi
 private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave: (Playlist) -> Unit, onDelete: (Playlist) -> Unit) {
     val context = LocalContext.current
     var name by remember(initial?.id) { mutableStateOf(initial?.name.orEmpty()) }
-    var tagText by remember(initial?.id) { mutableStateOf(initial?.tags.orEmpty().joinToString(", ")) }
+    var selectedTags by remember(initial?.id) { mutableStateOf(initial?.tags.orEmpty()) }
     var audioType by remember(initial?.id) { mutableStateOf(initial?.audioType ?: "youtube") }
     var url by remember(initial?.id) { mutableStateOf(initial?.takeIf { it.audioType == "youtube" }?.let { playlistUrl(it) }.orEmpty()) }
     var imagePath by remember(initial?.id) { mutableStateOf(initial?.imagePath.orEmpty()) }
@@ -655,7 +655,7 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.heightIn(max = 540.dp).verticalScroll(rememberScrollState())) {
                 OutlinedTextField(name, { name = it }, label = { Text("Nom du raccourci") }, singleLine = true)
-                OutlinedTextField(tagText, { tagText = it.take(1000) }, label = { Text("Tags (séparés par des virgules)") }, supportingText = { Text("16 tags maximum · 32 caractères chacun") }, modifier = Modifier.fillMaxWidth().testTag("playlist-tags"))
+                PlaylistTagEditor(selectedTags, onChange = { selectedTags = it })
                 Text("TYPE DE CONTENU", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                 listOf("youtube" to "YouTube Music", "pocketcasts" to "Pocket Casts", "audible" to "Audible", "local" to "Fichier audio local", "local_playlist" to "Playlist locale", "tunein" to "Radio TuneIn").forEach { (key, label) ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -743,7 +743,7 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
                         error = "Le titre n'a pas pu être récupéré automatiquement. Saisis un nom pour ce raccourci."
                     } else onSave(Playlist(id = listId, name = finalName, videoId = videoId, imagePath = imagePath,
                         addedAt = initial?.addedAt ?: System.currentTimeMillis(), lastPlayedAt = initial?.lastPlayedAt ?: 0,
-                        plays = initial?.plays ?: 0, audioType = "youtube", tags = normalizeTags(tagText.split(",", ";", "\n"))))
+                        plays = initial?.plays ?: 0, audioType = "youtube", tags = selectedTags))
                 }
             } else if (name.isBlank()) {
                 error = "Donne un nom à ce raccourci."
@@ -763,7 +763,7 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
                     externalUrl = if (audioType in setOf("audible", "tunein")) externalUrl.trim() else "",
                     localPlayerPackage = if (audioType in setOf("local", "local_playlist")) playerPackage else "",
                     localPlayerComponent = if (audioType in setOf("local", "local_playlist")) playerComponent else "",
-                    localAudioPaths = if (audioType == "local_playlist") localAudioPaths else emptyList(), tags = normalizeTags(tagText.split(",", ";", "\n"))))
+                    localAudioPaths = if (audioType == "local_playlist") localAudioPaths else emptyList(), tags = selectedTags))
             }
         }) { Text(if (resolving) "Recherche…" else "Enregistrer") } },
         dismissButton = {
