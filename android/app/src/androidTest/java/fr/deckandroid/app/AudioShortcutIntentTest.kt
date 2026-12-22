@@ -90,10 +90,10 @@ class AudioShortcutIntentTest {
         val other = item.copy(id = "other-player-test", name = "Autre fichier")
         val playerPackage = instrumentation.context.packageName
         val selected = ComponentName(playerPackage, TestAudioPlayerActivity::class.java.name)
-        fun waitFor(condition: () -> Boolean) {
+        fun waitFor(message: String, condition: () -> Boolean) {
             val deadline = android.os.SystemClock.uptimeMillis() + 8_000
             while (!condition() && android.os.SystemClock.uptimeMillis() < deadline) { instrumentation.waitForIdleSync(); Thread.sleep(100) }
-            assertTrue("Expected dispatch or persisted preference", condition())
+            assertTrue(message, condition())
         }
         fun getItem() = DeckData.playlists(context).first { it.id == item.id }
         try {
@@ -107,7 +107,7 @@ class AudioShortcutIntentTest {
             )
             // Invoke the same mutable, explicit, one-shot PendingIntent supplied to the Android chooser.
             callback.sendIntent(context, 0, Intent().putExtra(Intent.EXTRA_CHOSEN_COMPONENT, selected), null, null)
-            waitFor { getItem().localPlayerPackage == playerPackage }
+            waitFor("Chooser callback must persist selected package") { getItem().localPlayerPackage == playerPackage }
             assertEquals("", DeckData.playlists(context).first { it.id == other.id }.localPlayerPackage)
             val direct = requireNotNull(audioShortcutIntent(context, getItem()))
             assertEquals(Intent.ACTION_VIEW, direct.action)
@@ -115,10 +115,11 @@ class AudioShortcutIntentTest {
             assertEquals(direct.data, direct.clipData?.getItemAt(0)?.uri)
             assertTrue(direct.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
 
-            val directMonitor = instrumentation.addMonitor(IntentFilter(Intent.ACTION_VIEW), null, true)
+            val directFilter = IntentFilter(Intent.ACTION_VIEW).apply { addDataType("audio/*"); addDataScheme("content") }
+            val directMonitor = instrumentation.addMonitor(directFilter, null, true)
             try {
                 context.startActivity(widgetAudioIntent(context, item.id))
-                waitFor { directMonitor.hits > 0 }
+                waitFor("Widget must dispatch explicit audio VIEW intent") { directMonitor.hits > 0 }
             } finally { instrumentation.removeMonitor(directMonitor) }
 
             val backup = ByteArrayOutputStream().also { BackupManager.export(context, it) }.toByteArray()
@@ -133,7 +134,7 @@ class AudioShortcutIntentTest {
             val fallback = instrumentation.addMonitor(IntentFilter(Intent.ACTION_CHOOSER), null, true)
             try {
                 context.startActivity(widgetAudioIntent(context, item.id))
-                waitFor { fallback.hits > 0 && getItem().localPlayerPackage.isEmpty() }
+                waitFor("Missing player must clear preference and open chooser") { fallback.hits > 0 && getItem().localPlayerPackage.isEmpty() }
             } finally { instrumentation.removeMonitor(fallback) }
         } finally {
             BackupManager.restore(context, ByteArrayInputStream(originalBackup))
