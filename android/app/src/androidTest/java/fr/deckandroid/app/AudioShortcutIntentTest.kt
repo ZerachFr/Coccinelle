@@ -101,7 +101,10 @@ class AudioShortcutIntentTest {
             assertNotNull(preferredLocalAudioIntent(context, item.copy(localPlayerPackage = playerPackage)))
             val chooser = requireNotNull(audioShortcutIntent(context, item))
             @Suppress("DEPRECATION")
-            val callback = requireNotNull(chooser.getParcelableExtra<IntentSender>(Intent.EXTRA_CHOSEN_COMPONENT_INTENT_SENDER))
+            val callback = requireNotNull(
+                chooser.getParcelableExtra<IntentSender>(Intent.EXTRA_CHOOSER_RESULT_INTENT_SENDER)
+                    ?: chooser.getParcelableExtra<IntentSender>(Intent.EXTRA_CHOSEN_COMPONENT_INTENT_SENDER)
+            )
             // Invoke the same mutable, explicit, one-shot PendingIntent supplied to the Android chooser.
             callback.sendIntent(context, 0, Intent().putExtra(Intent.EXTRA_CHOSEN_COMPONENT, selected), null, null)
             waitFor { getItem().localPlayerPackage == playerPackage }
