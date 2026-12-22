@@ -1,6 +1,8 @@
 package fr.deckandroid.app
 
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -29,12 +31,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -60,6 +64,24 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun DeckApp() {
     val context = LocalContext.current
+    var restoreUri by remember { mutableStateOf<Uri?>(null) }
+    var themeId by remember { mutableStateOf(DeckData.theme(context)) }
+    var showThemePicker by remember { mutableStateOf(false) }
+    var showNotebook by remember { mutableStateOf(false) }
+    var improvementNotes by remember { mutableStateOf(DeckData.improvementNotes(context)) }
+    val palette = DeckThemes.get(themeId)
+    val exportBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) {
+            runCatching {
+                val output = requireNotNull(context.contentResolver.openOutputStream(uri)) { "Impossible de créer le fichier." }
+                output.use { BackupManager.export(context, it) }
+            }.onSuccess { Toast.makeText(context, "Sauvegarde Coccinelle exportée.", Toast.LENGTH_LONG).show() }
+             .onFailure { Toast.makeText(context, "Échec de la sauvegarde : ${it.message}", Toast.LENGTH_LONG).show() }
+        }
+    }
+    val importBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) restoreUri = uri
+    }
     var playlists by remember { mutableStateOf(DeckData.playlists(context)) }
     var musicSlots by remember { mutableStateOf(DeckData.musicSlots(context)) }
     var destinations by remember { mutableStateOf(DeckData.destinations(context)) }
@@ -78,14 +100,15 @@ fun DeckApp() {
     var pendingNavSlot by remember { mutableStateOf<Int?>(null) }
     val pager = rememberPagerState(initialPage = if (DeckData.lastPage(context) == "nav") 1 else 0) { 2 }
     val scope = rememberCoroutineScope()
-    val musicBg = Brush.linearGradient(listOf(Color(0xFF17191E), Color(0xFF28232A), Color(0xFF17191E)))
-    val navBg = Brush.linearGradient(listOf(Color(0xFF19191D), Color(0xFF302329), Color(0xFF19191D)))
+    val musicBg = Brush.linearGradient(listOf(palette.backgroundTop, palette.musicTile.copy(alpha = .42f), palette.backgroundMiddle, palette.backgroundBottom))
+    val navBg = Brush.linearGradient(listOf(palette.backgroundTop, palette.navigationTile.copy(alpha = .42f), palette.backgroundMiddle, palette.backgroundBottom))
 
     fun reload() {
         playlists = DeckData.playlists(context)
         musicSlots = DeckData.musicSlots(context)
         destinations = DeckData.destinations(context)
         navSlots = DeckData.navSlots(context)
+        improvementNotes = DeckData.improvementNotes(context)
         scope.launch {
             runCatching { DeckWidget().updateAll(context); NavDeckWidget().updateAll(context) }
         }
@@ -103,7 +126,7 @@ fun DeckApp() {
         val now = System.currentTimeMillis()
         DeckData.savePlaylists(context, playlists.map { if (it.id == item.id) it.copy(lastPlayedAt = now, plays = it.plays + 1) else it })
         reload()
-        openUrl(playlistUrl(item))
+        launchAudioShortcut(context, item)
     }
     fun savePlaylist(item: Playlist) {
         val updated = if (playlists.any { it.id == item.id }) playlists.map { if (it.id == item.id) item else it } else playlists + item
@@ -129,36 +152,52 @@ fun DeckApp() {
     }
 
     MaterialTheme(colorScheme = darkColorScheme(
-        primary = Color(0xFFFF806B), onPrimary = Color(0xFF24110E),
-        secondary = Color(0xFFE6B86A), tertiary = Color(0xFF9CCBC0),
-        background = Color(0xFF11151B), surface = Color(0xFF202832),
-        surfaceVariant = Color(0xFF2A343E), onSurface = Color(0xFFF5F1EA),
-        onSurfaceVariant = Color(0xFFB8C0C7), outline = Color(0xFF52606B)
+        primary = palette.accent, onPrimary = palette.backgroundTop,
+        secondary = palette.accentSecondary, tertiary = palette.accentTertiary,
+        background = palette.backgroundTop, surface = palette.panel,
+        surfaceVariant = palette.panelRaised, onSurface = palette.text,
+        onSurfaceVariant = palette.muted, outline = palette.border
     )) {
+        CompositionLocalProvider(LocalDeckPalette provides palette) {
+        Column(Modifier.fillMaxSize().background(palette.backgroundTop)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { showNotebook = true }, modifier = Modifier.testTag("open-improvement-notebook")) {
+                    Text("✎ Carnet", color = palette.accent, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
         if (library == null) {
             Column(Modifier.fillMaxSize().background(if (pager.currentPage == 0) musicBg else navBg).padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("COCCINELLE", color = Color(0xFFFF927F), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
-                        Text(if (pager.currentPage == 0) "Ton espace musique" else "Tes destinations", color = Color(0xFFF5F1EA), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text("✦  COCCINELLE", color = palette.accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+                        Text(if (pager.currentPage == 0) "Ton espace musique" else "Tes destinations", color = if (pager.currentPage == 0) palette.musicTile else palette.navigationTile, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     }
-                    Surface(color = Color(0xFF28323B), shape = RoundedCornerShape(16.dp)) {
-                        Text(if (pager.currentPage == 0) "8 DISQUES" else "8 ADRESSES", color = Color(0xFFD8E0E5), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+                    Surface(color = palette.panelRaised, shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, palette.border)) {
+                        Text(if (pager.currentPage == 0) "8 DISQUES" else "8 ADRESSES", color = palette.text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
                     }
                 }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(onClick = { showThemePicker = true }, color = palette.panelRaised.copy(alpha = .9f),
+                        shape = RoundedCornerShape(14.dp), border = androidx.compose.foundation.BorderStroke(1.dp, palette.accent.copy(alpha = .55f))) {
+                        Text(palette.name, color = palette.accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { exportBackup.launch("coccinelle-backup.zip") }) { Text("⇧ Sauvegarder") }
+                    TextButton(onClick = { importBackup.launch(arrayOf("application/zip", "application/octet-stream", "application/json", "text/json", "text/plain")) }) { Text("⇩ Restaurer") }
+                }
                 Spacer(Modifier.height(8.dp))
-                BackupControls(onRestored = ::reload)
-                Spacer(Modifier.height(14.dp))
                 Row(
-                    Modifier.fillMaxWidth().background(Color(0xFF28262C), RoundedCornerShape(18.dp)).padding(4.dp),
+                    Modifier.fillMaxWidth().background(palette.panel, RoundedCornerShape(18.dp)).padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     listOf("MUSIQUE", "NAVIGATION").forEachIndexed { index, label ->
                         val selected = pager.currentPage == index
                         Surface(
                             onClick = { scope.launch { pager.animateScrollToPage(index) } },
-                            color = if (selected) Color(0xFFFF927F) else Color.Transparent,
-                            contentColor = if (selected) Color(0xFF241613) else Color(0xFFCAC3C7),
+                            color = if (selected) (if (index == 0) palette.musicTile else palette.navigationTile).copy(alpha = .22f) else Color.Transparent,
+                            contentColor = if (selected) (if (index == 0) palette.musicTile else palette.navigationTile) else palette.muted,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -173,7 +212,7 @@ fun DeckApp() {
                     if (page == 0) {
                         Column(Modifier.fillMaxSize()) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Mes disques", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text("Mes disques", color = palette.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Spacer(Modifier.weight(1f))
                                 TextButton(onClick = { library = "music" }) { Text("Bibliothèque  ›") }
                             }
@@ -181,7 +220,7 @@ fun DeckApp() {
                                 modifier = Modifier.weight(1f),
                                 titles = (1..8).map { n -> playlists.firstOrNull { it.id == musicSlots.first { s -> s.index == n }.playlistId }?.name ?: "Ajouter une liste" },
                                 images = (1..8).map { n -> playlists.firstOrNull { it.id == musicSlots.first { s -> s.index == n }.playlistId }?.imagePath.orEmpty() },
-                                accent = Color(0xFF334B58),
+                                accent = palette.musicTile, slotPrefix = "music",
                                 onTap = { n ->
                                     val p = playlists.firstOrNull { it.id == musicSlots.first { s -> s.index == n }.playlistId }
                                     if (p == null) assignMusicSlot = n else playPlaylist(p)
@@ -192,7 +231,7 @@ fun DeckApp() {
                     } else {
                         Column(Modifier.fillMaxSize()) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Mes destinations", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text("Mes destinations", color = palette.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Spacer(Modifier.weight(1f))
                                 TextButton(onClick = { library = "nav" }) { Text("Bibliothèque  ›") }
                             }
@@ -200,20 +239,14 @@ fun DeckApp() {
                                 modifier = Modifier.weight(1f),
                                 titles = (1..8).map { n -> destinations.firstOrNull { it.id == navSlots.first { s -> s.index == n }.destinationId }?.name ?: "Ajouter une destination" },
                                 images = (1..8).map { n -> destinations.firstOrNull { it.id == navSlots.first { s -> s.index == n }.destinationId }?.imagePath.orEmpty() },
-                                accent = Color(0xFF74434A),
+                                accent = palette.navigationTile, slotPrefix = "nav",
                                 onTap = { n ->
                                     val d = destinations.firstOrNull { it.id == navSlots.first { s -> s.index == n }.destinationId }
                                     if (d == null) assignNavSlot = n else openUrl(destinationUrl(d))
                                 },
-                                onLong = { n ->
-                                    val destination = destinations.firstOrNull { it.id == navSlots.first { slot -> slot.index == n }.destinationId }
-                                    if (destination == null) {
-                                        pendingNavSlot = n
-                                        addingDestination = true
-                                    } else {
-                                        editingDestination = destination
-                                    }
-                                }
+                                // A slot only references the library: edit/remove assignments here,
+                                // never open the destructive destination editor from a deck tile.
+                                onLong = { n -> assignNavSlot = n }
                             )
                         }
                     }
@@ -235,6 +268,54 @@ fun DeckApp() {
                 onPin = { d -> DeckData.pinNavWidget(context, d.id); scope.launch { NavDeckWidget().updateAll(context) }; Toast.makeText(context, "Destination épinglée dans le widget compact.", Toast.LENGTH_SHORT).show() }
             )
         }
+            }
+        }
+        }
+    }
+
+    MaterialTheme(colorScheme = darkColorScheme(primary = palette.accent, secondary = palette.accentSecondary, background = palette.backgroundTop, surface = palette.panel, onSurface = palette.text, onSurfaceVariant = palette.muted)) {
+    if (showNotebook) {
+        ImprovementNotebookDialog(
+            text = improvementNotes,
+            onChange = { value ->
+                improvementNotes = value
+                DeckData.saveImprovementNotes(context, value)
+            },
+            onDismiss = {
+                DeckData.saveImprovementNotes(context, improvementNotes)
+                showNotebook = false
+            }
+        )
+    }
+    if (showThemePicker) {
+        AlertDialog(
+            onDismissRequest = { showThemePicker = false },
+            title = { Text("Choisir une ambiance") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DeckThemes.all.forEach { option ->
+                        val selected = option.id == themeId
+                        Surface(onClick = {
+                            themeId = option.id
+                            DeckData.setTheme(context, option.id)
+                            scope.launch { runCatching { DeckWidget().updateAll(context); NavDeckWidget().updateAll(context) } }
+                            showThemePicker = false
+                        }, color = option.panel, shape = RoundedCornerShape(16.dp),
+                            border = androidx.compose.foundation.BorderStroke(if (selected) 2.dp else 1.dp, if (selected) option.accent else option.border)) {
+                            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(option.name, color = option.accent, fontWeight = FontWeight.ExtraBold)
+                                    Text(option.description, color = option.muted, style = MaterialTheme.typography.bodySmall)
+                                }
+                                if (selected) Text("✓", color = option.accent, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showThemePicker = false }) { Text("Fermer") } }
+        )
+    }
     }
 
     assignMusicSlot?.takeIf { it > 0 }?.let { slot ->
@@ -267,6 +348,31 @@ fun DeckApp() {
             DeckData.saveNavSlots(context, navSlots.map { if (it.index == slot) it.copy(destinationId = item.id) else it })
             placingDestination = null; reload()
         })
+    }
+
+    restoreUri?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { restoreUri = null },
+            title = { Text("Restaurer une sauvegarde ?") },
+            text = { Text("Les bibliothèques et réglages actuels seront remplacés par ceux de l'archive. Le carnet d’améliorations conserve ses notes et ajoute celles de la sauvegarde si elles diffèrent. Une copie de sécurité est créée avant la restauration.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching {
+                        val input = requireNotNull(context.contentResolver.openInputStream(uri)) { "Impossible de lire le fichier." }
+                        input.use { BackupManager.restore(context, it) }
+                    }.onSuccess {
+                        restoreUri = null
+                        themeId = DeckData.theme(context)
+                        reload()
+                        Toast.makeText(context, "Sauvegarde restaurée.", Toast.LENGTH_LONG).show()
+                    }.onFailure {
+                        restoreUri = null
+                        Toast.makeText(context, "Échec de la restauration : ${it.message}", Toast.LENGTH_LONG).show()
+                    }
+                }) { Text("Restaurer") }
+            },
+            dismissButton = { TextButton(onClick = { restoreUri = null }) { Text("Annuler") } }
+        )
     }
 
     if (addingPlaylist || editingPlaylist != null) {
@@ -302,6 +408,7 @@ private fun SlotGrid(
     titles: List<String>,
     images: List<String>,
     accent: Color,
+    slotPrefix: String,
     onTap: (Int) -> Unit,
     onLong: (Int) -> Unit
 ) {
@@ -310,7 +417,7 @@ private fun SlotGrid(
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 repeat(2) { col ->
                     val index = row * 2 + col
-                    DeckTile(index + 1, titles[index], images[index], accent, Modifier.weight(1f), { onTap(index + 1) }, { onLong(index + 1) })
+                    DeckTile(index + 1, titles[index], images[index], accent, Modifier.weight(1f).testTag("$slotPrefix-slot-${index + 1}"), { onTap(index + 1) }, { onLong(index + 1) })
                 }
             }
             if (row < 3) Spacer(Modifier.height(8.dp))
@@ -321,18 +428,25 @@ private fun SlotGrid(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DeckTile(number: Int, title: String, imagePath: String, accent: Color, modifier: Modifier, onTap: () -> Unit, onLong: () -> Unit) {
+    val palette = LocalDeckPalette.current
     val bitmap = remember(imagePath) { if (imagePath.isNotBlank()) runCatching { BitmapFactory.decodeFile(imagePath)?.asImageBitmap() }.getOrNull() else null }
     Box(
-        modifier.clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(accent.copy(alpha = .98f), accent.copy(alpha = .64f), Color(0xFF17191E))))
-            .border(1.dp, Color.White.copy(alpha = .13f), RoundedCornerShape(22.dp))
+        modifier.shadow(14.dp, RoundedCornerShape(22.dp), ambientColor = accent.copy(alpha = .16f), spotColor = accent.copy(alpha = .22f))
+            .clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(accent.copy(alpha = .96f), accent.copy(alpha = .55f), palette.panel)))
+            .border(1.dp, accent.copy(alpha = .42f), RoundedCornerShape(22.dp))
             .combinedClickable(onClick = onTap, onLongClick = onLong)
     ) {
         if (bitmap != null) Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .05f), Color.Black.copy(alpha = .72f)))))
-        Text(number.toString().padStart(2, '0'), color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.TopStart).padding(10.dp).background(Color(0xB814171C), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 5.dp))
-        Text(title, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 2, modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 12.dp, vertical = 13.dp))
-        if (title.startsWith("Ajouter")) Text("+", color = Color.White.copy(alpha = .9f), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.align(Alignment.Center))
+        // Fine crystal-like sheen: a soft diagonal reflection that leaves the cover readable.
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(
+            Color.White.copy(alpha = .24f), Color.White.copy(alpha = .08f),
+            Color.Transparent, Color.Transparent
+        ))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .04f), Color.Black.copy(alpha = .72f)))))
+        Text(number.toString().padStart(2, '0'), color = palette.text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.TopStart).padding(10.dp).background(palette.panel.copy(alpha = .82f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 5.dp))
+        Text(title, color = palette.text, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 2, modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 12.dp, vertical = 13.dp))
+        if (title.startsWith("Ajouter")) Text("+", color = palette.accent.copy(alpha = .95f), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.align(Alignment.Center))
     }
 }
 
@@ -341,16 +455,17 @@ private fun MusicLibraryScreen(
     items: List<Playlist>, sort: String, onSort: (String) -> Unit,
     onBack: () -> Unit, onAdd: () -> Unit, onEdit: (Playlist) -> Unit, onAssign: (Playlist) -> Unit, onPin: (Playlist) -> Unit
 ) {
+    val palette = LocalDeckPalette.current
     val ordered = when (sort) {
         "plays" -> items.sortedByDescending { it.plays }
         "az" -> items.sortedBy { it.name.lowercase() }
         "added" -> items.sortedByDescending { it.addedAt }
         else -> items.sortedByDescending { it.lastPlayedAt }
     }
-    Column(Modifier.fillMaxSize().background(Color(0xFF151B22)).padding(16.dp)) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(palette.backgroundTop, palette.backgroundBottom))).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("‹ Retour") }
-            Text("Bibliothèque musicale", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Bibliothèque musicale", color = palette.text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             Button(onClick = onAdd) { Text("+ Ajouter") }
         }
@@ -377,14 +492,15 @@ private fun DestinationLibraryScreen(
     items: List<Destination>, onBack: () -> Unit, onAdd: () -> Unit,
     onEdit: (Destination) -> Unit, onAssign: (Destination) -> Unit, onPin: (Destination) -> Unit
 ) {
-    Column(Modifier.fillMaxSize().background(Color(0xFF19191F)).padding(16.dp)) {
+    val palette = LocalDeckPalette.current
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(palette.backgroundTop, palette.backgroundBottom))).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("‹ Retour") }
-            Text("Bibliothèque GPS", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Bibliothèque GPS", color = palette.text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             Button(onClick = onAdd) { Text("+ Ajouter") }
         }
-        Text("Les destinations restent ici même quand tu les retires des huit touches.", color = Color(0xFFB8C0C7), style = MaterialTheme.typography.bodySmall)
+        Text("Les destinations restent ici même quand tu les retires des huit touches.", color = palette.muted, style = MaterialTheme.typography.bodySmall)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) {
             items(items.sortedBy { it.name.lowercase() }, key = { it.id }) { item ->
                 val subtitle = listOf(item.address.takeIf { it.isNotBlank() }, item.abrpLink.takeIf { it.isNotBlank() }?.let { "Lien ABRP enregistré" }).filterNotNull().joinToString(" · ")
@@ -397,15 +513,16 @@ private fun DestinationLibraryScreen(
 
 @Composable
 private fun LibraryCard(title: String, subtitle: String, imagePath: String, onEdit: () -> Unit, onAssign: () -> Unit, onPin: () -> Unit) {
+    val palette = LocalDeckPalette.current
     val bitmap = remember(imagePath) { if (imagePath.isNotBlank()) runCatching { BitmapFactory.decodeFile(imagePath)?.asImageBitmap() }.getOrNull() else null }
-    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF26313A)), modifier = Modifier.fillMaxWidth()) {
+    Card(colors = CardDefaults.cardColors(containerColor = palette.panelRaised), modifier = Modifier.fillMaxWidth().border(1.dp, palette.border.copy(alpha = .75f), RoundedCornerShape(12.dp))) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.size(62.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF3B4B54))) {
+            Box(Modifier.size(62.dp).clip(RoundedCornerShape(12.dp)).background(palette.panel)) {
                 if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
             Column(Modifier.weight(1f)) {
-                Text(title, color = Color.White, fontWeight = FontWeight.Bold)
-                if (subtitle.isNotBlank()) Text(subtitle, color = Color(0xFFB8C0C7), maxLines = 2, style = MaterialTheme.typography.bodySmall)
+                Text(title, color = palette.text, fontWeight = FontWeight.Bold)
+                if (subtitle.isNotBlank()) Text(subtitle, color = palette.muted, maxLines = 2, style = MaterialTheme.typography.bodySmall)
             }
             Column(horizontalAlignment = Alignment.End) {
                 TextButton(onClick = onAssign) { Text("Placer") }
@@ -439,49 +556,125 @@ private fun AssignmentDialog(
     )
 }
 
+
+private fun parseYouTubeShortcut(raw: String): Pair<String, String>? = runCatching {
+    val value = raw.trim()
+    val uri = Uri.parse(if (value.startsWith("http://", true) || value.startsWith("https://", true)) value else "https://$value")
+    val host = uri.host.orEmpty().lowercase()
+    val scheme = uri.scheme.orEmpty().lowercase()
+    if (scheme !in setOf("http", "https") || !uri.userInfo.isNullOrBlank() ||
+        uri.port !in setOf(-1, if (scheme == "https") 443 else 80) ||
+        host !in setOf("music.youtube.com", "www.youtube.com", "youtube.com", "m.youtube.com", "youtu.be")) return@runCatching null
+    val list = uri.getQueryParameter("list").orEmpty()
+    if (!list.matches(Regex("[A-Za-z0-9_-]{10,128}"))) return@runCatching null
+    val video = (uri.getQueryParameter("v") ?: if (host == "youtu.be") uri.lastPathSegment else null).orEmpty()
+        .takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }.orEmpty()
+    list to video
+}.getOrNull()
+
 @Composable
 private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave: (Playlist) -> Unit, onDelete: (Playlist) -> Unit) {
     val context = LocalContext.current
     var name by remember(initial?.id) { mutableStateOf(initial?.name.orEmpty()) }
-    var url by remember(initial?.id) { mutableStateOf(initial?.let { playlistUrl(it) }.orEmpty()) }
+    var audioType by remember(initial?.id) { mutableStateOf(initial?.audioType ?: "youtube") }
+    var url by remember(initial?.id) { mutableStateOf(initial?.takeIf { it.audioType == "youtube" }?.let { playlistUrl(it) }.orEmpty()) }
     var imagePath by remember(initial?.id) { mutableStateOf(initial?.imagePath.orEmpty()) }
+    var localAudioPath by remember(initial?.id) { mutableStateOf(initial?.localAudioPath.orEmpty()) }
+    var externalUrl by remember(initial?.id) { mutableStateOf(initial?.externalUrl.orEmpty()) }
     var error by remember { mutableStateOf("") }
     var resolving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) runCatching { imagePath = saveCoverImage(context, uri) }.onFailure { error = "Impossible de lire cette image." }
     }
+    val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            localAudioPath = saveAudioFile(context, uri)
+            audioType = "local"
+            error = ""
+        }.onFailure { error = "Impossible d'importer ce fichier audio." }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Ajouter une playlist" else "Modifier la playlist") },
+        title = { Text(if (initial == null) "Ajouter un raccourci audio" else "Modifier le raccourci audio") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Nom de la playlist") }, singleLine = true)
-                OutlinedTextField(url, { url = it }, label = { Text("Lien YouTube Music") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.heightIn(max = 540.dp).verticalScroll(rememberScrollState())) {
+                OutlinedTextField(name, { name = it }, label = { Text("Nom du raccourci") }, singleLine = true)
+                Text("TYPE DE CONTENU", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                listOf("youtube" to "YouTube Music", "pocketcasts" to "Pocket Casts", "audible" to "Audible", "local" to "Fichier audio local").forEach { (key, label) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = audioType == key, enabled = !resolving, onClick = { audioType = key; error = "" })
+                        Text(label, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 4.dp))
+                    }
+                }
+                when (audioType) {
+                    "youtube" -> {
+                        OutlinedTextField(url, { url = it }, label = { Text("Lien YouTube Music") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true, enabled = !resolving)
+                        TextButton(enabled = !resolving && url.isNotBlank() && (name.isBlank() || imagePath.isBlank()), onClick = {
+                            val parsed = parseYouTubeShortcut(url)
+                            if (parsed == null) {
+                                error = "Vérifie le lien YouTube Music (playlist ou album)."
+                            } else scope.launch {
+                                resolving = true
+                                error = ""
+                                val meta = YouTubeMetadata.fetch(context, parsed.first, needImage = imagePath.isBlank())
+                                if (name.isBlank()) name = meta?.first.orEmpty()
+                                if (imagePath.isBlank()) imagePath = meta?.second.orEmpty()
+                                resolving = false
+                                if (name.isBlank() || imagePath.isBlank()) error = "Certaines métadonnées n’ont pas pu être récupérées. Tu peux les compléter manuellement."
+                            }
+                        }) { Text("Compléter titre et pochette") }
+                        Text("Les playlists publiques ou non répertoriées accessibles sans connexion peuvent être complétées automatiquement. Un titre ou une pochette déjà choisi reste intact.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    "pocketcasts" -> Text("Ouvre Pocket Casts. L'application conserve sa file Up Next et son écoute en cours ; Android ne permet pas actuellement à Coccinelle de forcer directement l'affichage de cet onglet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    "audible" -> {
+                        Text("Sans lien, Coccinelle ouvrira Audible pour retrouver la lecture en cours. Tu peux aussi coller le lien Audible d'un livre pour ouvrir sa fiche directement.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OutlinedTextField(externalUrl, { externalUrl = it }, label = { Text("Lien du livre Audible (facultatif)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true)
+                    }
+                    "local" -> {
+                        TextButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }) { Text(if (localAudioPath.isBlank()) "Choisir un fichier audio" else "Remplacer le fichier audio") }
+                        Text(localAudioPath.substringAfterLast('/').ifBlank { "Aucun fichier sélectionné" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                        Text("Le fichier est copié dans Coccinelle et inclus dans les sauvegardes ZIP.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { imagePicker.launch("image/*") }) { Text(if (imagePath.isBlank()) "Choisir une pochette" else "Changer la pochette") }
                     if (imagePath.isNotBlank()) Text("Image enregistrée", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
                 }
-                Text("L'image est associée à la playlist, pas au numéro du disque.", style = MaterialTheme.typography.bodySmall)
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = { Button(enabled = !resolving, onClick = {
-            val uri = runCatching { Uri.parse(if (url.startsWith("http")) url else "https://$url") }.getOrNull()
-            val host = uri?.host.orEmpty()
-            val listId = uri?.getQueryParameter("list").orEmpty()
-            val videoId = uri?.getQueryParameter("v").orEmpty().takeIf { it.length == 11 }.orEmpty()
-            if (listId.length < 10 || host !in setOf("music.youtube.com", "www.youtube.com", "youtube.com", "m.youtube.com")) {
-                error = "Vérifie le lien YouTube Music (playlist ou album)."
-            } else scope.launch {
-                resolving = true
-                val meta = if (name.isBlank() || imagePath.isBlank()) YouTubeMetadata.fetch(context, listId) else null
-                val finalName = name.trim().ifBlank { meta?.first.orEmpty() }
-                val finalImage = imagePath.ifBlank { meta?.second.orEmpty() }
-                resolving = false
-                if (finalName.isBlank()) error = "Nom introuvable automatiquement : saisis-le manuellement."
-                else onSave(Playlist(id = listId, name = finalName, videoId = videoId, imagePath = finalImage,
-                    addedAt = initial?.addedAt ?: System.currentTimeMillis(), lastPlayedAt = initial?.lastPlayedAt ?: 0, plays = initial?.plays ?: 0))
+            if (audioType == "youtube") {
+                val parsed = parseYouTubeShortcut(url)
+                if (parsed == null) {
+                    error = "Vérifie le lien YouTube Music (playlist ou album)."
+                } else scope.launch {
+                    val (listId, videoId) = parsed
+                    resolving = true
+                    val meta = if (imagePath.isBlank() || name.isBlank()) YouTubeMetadata.fetch(context, listId, needImage = imagePath.isBlank()) else null
+                    if (name.isBlank()) name = meta?.first.orEmpty()
+                    if (imagePath.isBlank()) imagePath = meta?.second.orEmpty()
+                    val finalName = name.trim()
+                    resolving = false
+                    if (finalName.isBlank()) {
+                        error = "Le titre n'a pas pu être récupéré automatiquement. Saisis un nom pour ce raccourci."
+                    } else onSave(Playlist(id = listId, name = finalName, videoId = videoId, imagePath = imagePath,
+                        addedAt = initial?.addedAt ?: System.currentTimeMillis(), lastPlayedAt = initial?.lastPlayedAt ?: 0,
+                        plays = initial?.plays ?: 0, audioType = "youtube"))
+                }
+            } else if (name.isBlank()) {
+                error = "Donne un nom à ce raccourci."
+            } else if (audioType == "local" && localAudioPath.isBlank()) {
+                error = "Choisis un fichier audio."
+            } else if (audioType == "audible" && externalUrl.isNotBlank() && !isAudibleUrl(externalUrl)) {
+                error = "Colle un lien provenant d'Audible (audible.fr, audible.com, etc.)."
+            } else {
+                onSave(Playlist(id = initial?.id ?: UUID.randomUUID().toString(), name = name.trim(),
+                    imagePath = imagePath, addedAt = initial?.addedAt ?: System.currentTimeMillis(),
+                    lastPlayedAt = initial?.lastPlayedAt ?: 0, plays = initial?.plays ?: 0,
+                    audioType = audioType, localAudioPath = localAudioPath,
+                    externalUrl = if (audioType == "audible") externalUrl.trim() else ""))
             }
         }) { Text(if (resolving) "Recherche…" else "Enregistrer") } },
         dismissButton = {
@@ -490,6 +683,77 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
                 TextButton(onClick = onDismiss) { Text("Annuler") }
             }
         }
+    )
+}
+
+private fun saveAudioFile(context: Context, uri: Uri): String {
+    val directory = File(context.filesDir, "audio").apply { mkdirs() }
+    val displayName = runCatching {
+        context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }.getOrNull().orEmpty().ifBlank { "audio-" + UUID.randomUUID() }
+    val safeName = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(100)
+    val target = File(directory, UUID.randomUUID().toString() + "-" + safeName)
+    context.contentResolver.openInputStream(uri).use { input ->
+        requireNotNull(input) { "Fichier illisible" }
+        target.outputStream().buffered().use { output -> input.copyTo(output) }
+    }
+    return target.absolutePath
+}
+
+@Composable
+private fun ImprovementNotebookDialog(text: String, onChange: (String) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val consolidated = "Coccinelle — idées d’amélioration\n\n$text"
+    val canSendText = consolidated.length <= 100_000
+    val exportText = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) {
+            runCatching {
+                val output = requireNotNull(context.contentResolver.openOutputStream(uri, "wt")) { "Fichier inaccessible." }
+                output.use { it.write(consolidated.toByteArray(Charsets.UTF_8)) }
+            }.onSuccess { Toast.makeText(context, "Carnet exporté. Les notes sont conservées.", Toast.LENGTH_SHORT).show() }
+             .onFailure { Toast.makeText(context, "Impossible d’exporter le carnet.", Toast.LENGTH_LONG).show() }
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Carnet d’améliorations") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+                Text("Note tes idées au fil de l’utilisation. Elles restent sur cet appareil, sont sauvegardées automatiquement et ne sont envoyées que si tu choisis de les partager.")
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = onChange,
+                    label = { Text("Mes notes") },
+                    placeholder = { Text("Une idée, un détail à améliorer, un bug…") },
+                    minLines = 5,
+                    maxLines = 12,
+                    modifier = Modifier.fillMaxWidth().testTag("improvement-notebook-text")
+                )
+                Text("Le partage, la copie et l’export ne vident jamais le carnet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!canSendText) Text("Carnet volumineux : utilise l’export texte pour le transmettre en entier.", style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(enabled = text.isNotBlank() && canSendText, onClick = {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Idées Coccinelle", consolidated))
+                        Toast.makeText(context, "Carnet copié.", Toast.LENGTH_SHORT).show()
+                    }) { Text("Copier") }
+                    TextButton(enabled = text.isNotBlank() && canSendText, onClick = {
+                        runCatching {
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "Idées Coccinelle")
+                                putExtra(Intent.EXTRA_TEXT, consolidated)
+                            }
+                            context.startActivity(Intent.createChooser(intent, "Partager le carnet"))
+                        }.onFailure { Toast.makeText(context, "Aucune application de partage disponible.", Toast.LENGTH_LONG).show() }
+                    }) { Text("Partager") }
+                    TextButton(enabled = text.isNotBlank(), onClick = { exportText.launch("coccinelle-idees.txt") }) { Text("Exporter") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Fermer") } }
     )
 }
 
@@ -502,6 +766,7 @@ private fun DestinationEditorDialog(initial: Destination?, onDismiss: () -> Unit
     var abrpLink by remember(initial?.id) { mutableStateOf(initial?.abrpLink.orEmpty()) }
     var imagePath by remember(initial?.id) { mutableStateOf(initial?.imagePath.orEmpty()) }
     var error by remember { mutableStateOf("") }
+    var confirmDelete by remember(initial?.id) { mutableStateOf(false) }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) runCatching { imagePath = saveCoverImage(context, uri) }.onFailure { error = "Impossible de lire cette image." }
     }
@@ -547,11 +812,20 @@ private fun DestinationEditorDialog(initial: Destination?, onDismiss: () -> Unit
         }) { Text("Enregistrer") } },
         dismissButton = {
             Row {
-                if (initial != null) TextButton(onClick = { onDelete(initial) }) { Text("Supprimer") }
+                if (initial != null) TextButton(onClick = { confirmDelete = true }) { Text("Supprimer de la bibliothèque") }
                 TextButton(onClick = onDismiss) { Text("Annuler") }
             }
         }
     )
+    if (confirmDelete && initial != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Supprimer cette adresse ?") },
+            text = { Text("Cette adresse sera supprimée de la bibliothèque et retirée de toutes les touches qui l’utilisent. Pour libérer seulement une touche, fais un appui long dessus puis choisis « Emplacement vide ».") },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete(initial) }) { Text("Supprimer définitivement") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annuler") } }
+        )
+    }
 }
 
 @Composable

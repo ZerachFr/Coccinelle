@@ -16,15 +16,9 @@ Ce dépôt contient le projet Android natif de Deck, ainsi qu'une compilation au
 
 ## Générer l'APK sans Android Studio
 
-1. Ouvre le dépôt GitHub `zerachfr/Coccinelle`.
-2. Ajoute le dossier `android/` et le fichier `.github/workflows/build-apk.yml` à la racine du dépôt. Ne supprime pas les fichiers du site PWA.
-3. Valide les changements (`Commit changes`).
-4. Dans GitHub, ouvre l'onglet **Actions**, puis le workflow **Build Deck APK**.
-5. Attends que l'exécution soit terminée avec une coche verte.
-6. Ouvre cette exécution et télécharge l'artefact **Deck-Android-debug-apk**. Il contient `app-debug.apk`.
-7. Transfère l'APK sur le téléphone Android et ouvre-le. Android demandera peut-être d'autoriser l'installation depuis cette source.
+Dans GitHub, ouvrir **Actions** puis **Debug CI** pour compiler et tester les branches de travail. L’artefact debug est exclusivement destiné aux essais ; il ne remplace pas nécessairement une installation signée existante.
 
-Le workflow se relance aussi automatiquement lorsqu'un fichier sous `android/` est modifié.
+La compilation release **Build Deck APK** utilise la clé de signature permanente et le numéro de version automatique déjà configurés sur `main`. Elle s'exécute sur cette branche (ou sur déclenchement manuel autorisé), pas sur chaque branche de travail. Les secrets de signature ne sont ni nécessaires aux tests debug ni intégrés au dépôt.
 
 ## Versions de construction
 
@@ -44,4 +38,16 @@ Le workflow se relance aussi automatiquement lorsqu'un fichier sous `android/` e
 
 ## Données et images
 
-Les playlists, destinations, associations aux touches et images sont conservées dans les données privées de l'application. Les données personnelles ne sont pas incluses dans le dépôt GitHub. Désinstaller l'application peut supprimer ces données. Une fonction d'export / import sera à ajouter avant une utilisation sans sauvegarde.
+Les playlists, destinations, associations aux touches et images sont conservées dans les données privées de l'application. Les données personnelles ne sont pas incluses dans le dépôt GitHub. Désinstaller l'application peut supprimer ces données. L’export ZIP inclut les bibliothèques, les emplacements, les images, les fichiers audio locaux pris en charge, les réglages et le carnet. L’import reconnaît aussi les anciennes sauvegardes JSON v1 avec pochettes Base64, sans utiliser les chemins absolus du téléphone d’origine. Une copie de sécurité ZIP est créée avant restauration ; les notes existantes sont conservées et regroupées en cas de carnet différent. Toujours exporter une sauvegarde avant de changer de version, en particulier si Android refuse une mise à jour à cause d’une signature différente.
+
+## Carnet d’améliorations
+
+Le bouton **✎ Carnet** est accessible sur les pages Musique, Navigation et dans leurs bibliothèques. Le texte est enregistré progressivement dans le stockage privé de Coccinelle. Quand tu prépares une mise à jour, les commandes **Copier**, **Partager** (sélecteur d’app Android) ou **Exporter** (fichier UTF-8) permettent de transmettre le texte regroupé, uniquement à ton initiative. Rien n’est envoyé automatiquement et les notes restent dans le carnet après l’action.
+
+Le carnet fait partie des sauvegardes ZIP. Restaurer une sauvegarde plus ancienne sans carnet conserve les notes actuelles ; si deux carnets différents sont présents, ils sont regroupés afin de ne perdre aucune idée.
+
+## Raccourcis audio
+
+YouTube Music tente de compléter les champs vides à partir de l'en-tête de la playlist ou de l'album, et ne remplace jamais un titre ni une pochette déjà renseignés. Le bouton **Compléter titre et pochette** permet de faire l'essai avant l'enregistrement. Cette récupération sans connexion dépend des données publiques disponibles sur YouTube Music ; une playlist privée ou une réponse indisponible doit être complétée manuellement. Aucun accès au compte YouTube n'est demandé.
+
+Les widgets et l'écran Musique utilisent le même lanceur : Pocket Casts s'ouvre sur son application, Audible essaie d'ouvrir le lien facultatif dans l'application si Android le permet et les fichiers locaux utilisent le sélecteur de lecteurs Android. Coccinelle ne peut pas garantir la reprise automatique d'un média ou de la file Up Next des applications tierces.

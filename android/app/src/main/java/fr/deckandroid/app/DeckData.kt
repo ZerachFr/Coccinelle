@@ -13,7 +13,10 @@ data class Playlist(
     val imagePath: String = "",
     val addedAt: Long = System.currentTimeMillis(),
     val lastPlayedAt: Long = 0,
-    val plays: Int = 0
+    val plays: Int = 0,
+    val audioType: String = "youtube",
+    val localAudioPath: String = "",
+    val externalUrl: String = ""
 )
 
 data class MusicSlot(val index: Int, val playlistId: String = "")
@@ -39,13 +42,16 @@ object DeckData {
     private const val LAST_PAGE = "last_page"
     private const val PINNED_MUSIC = "pinned_music_widget"
     private const val PINNED_NAV = "pinned_nav_widget"
+    private const val THEME = "theme_id"
+    internal const val IMPROVEMENT_NOTES = "improvement_notes"
 
     fun playlists(c: Context): List<Playlist> = readArray(c, PLAYLISTS).mapNotNull { o ->
         runCatching {
             Playlist(
                 id = o.getString("id"), name = o.optString("name"), videoId = o.optString("videoId"),
                 imagePath = o.optString("imagePath"), addedAt = o.optLong("addedAt"),
-                lastPlayedAt = o.optLong("lastPlayedAt"), plays = o.optInt("plays")
+                lastPlayedAt = o.optLong("lastPlayedAt"), plays = o.optInt("plays"),
+                audioType = o.optString("audioType", "youtube"), localAudioPath = o.optString("localAudioPath"), externalUrl = o.optString("externalUrl")
             )
         }.getOrNull()
     }
@@ -71,7 +77,7 @@ object DeckData {
     }
 
     fun savePlaylists(c: Context, items: List<Playlist>) = writeArray(c, PLAYLISTS, JSONArray().apply {
-        items.forEach { p -> put(JSONObject().put("id", p.id).put("name", p.name).put("videoId", p.videoId).put("imagePath", p.imagePath).put("addedAt", p.addedAt).put("lastPlayedAt", p.lastPlayedAt).put("plays", p.plays)) }
+        items.forEach { p -> put(JSONObject().put("id", p.id).put("name", p.name).put("videoId", p.videoId).put("imagePath", p.imagePath).put("addedAt", p.addedAt).put("lastPlayedAt", p.lastPlayedAt).put("plays", p.plays).put("audioType", p.audioType).put("localAudioPath", p.localAudioPath).put("externalUrl", p.externalUrl)) }
     })
 
     fun saveMusicSlots(c: Context, items: List<MusicSlot>) = writeArray(c, MUSIC_SLOTS, JSONArray().apply {
@@ -93,6 +99,15 @@ object DeckData {
 
     fun lastPage(c: Context): String = c.getSharedPreferences(PREFS, 0).getString(LAST_PAGE, "music") ?: "music"
     fun setLastPage(c: Context, page: String) { c.getSharedPreferences(PREFS, 0).edit().putString(LAST_PAGE, page).apply() }
+
+    fun theme(c: Context): String = c.getSharedPreferences(PREFS, 0).getString(THEME, "neon_drive") ?: "neon_drive"
+    fun setTheme(c: Context, theme: String) { c.getSharedPreferences(PREFS, 0).edit().putString(THEME, theme).apply() }
+
+    fun improvementNotes(c: Context): String = c.getSharedPreferences(PREFS, 0).getString(IMPROVEMENT_NOTES, "") ?: ""
+
+    fun saveImprovementNotes(c: Context, notes: String) {
+        c.getSharedPreferences(PREFS, 0).edit().putString(IMPROVEMENT_NOTES, notes).apply()
+    }
 
     private fun readArray(c: Context, key: String): List<JSONObject> = runCatching {
         val raw = c.getSharedPreferences(PREFS, 0).getString(key, "[]") ?: "[]"
