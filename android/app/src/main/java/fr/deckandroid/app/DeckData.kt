@@ -43,6 +43,7 @@ object DeckData {
     private const val PINNED_MUSIC = "pinned_music_widget"
     private const val PINNED_NAV = "pinned_nav_widget"
     private const val THEME = "theme_id"
+    internal const val IMPROVEMENT_NOTES = "improvement_notes"
 
     fun playlists(c: Context): List<Playlist> = readArray(c, PLAYLISTS).mapNotNull { o ->
         runCatching {
@@ -101,6 +102,12 @@ object DeckData {
 
     fun theme(c: Context): String = c.getSharedPreferences(PREFS, 0).getString(THEME, "neon_drive") ?: "neon_drive"
     fun setTheme(c: Context, theme: String) { c.getSharedPreferences(PREFS, 0).edit().putString(THEME, theme).apply() }
+
+    fun improvementNotes(c: Context): String = c.getSharedPreferences(PREFS, 0).getString(IMPROVEMENT_NOTES, "") ?: ""
+
+    fun saveImprovementNotes(c: Context, notes: String) {
+        c.getSharedPreferences(PREFS, 0).edit().putString(IMPROVEMENT_NOTES, notes).apply()
+    }
 
     private fun readArray(c: Context, key: String): List<JSONObject> = runCatching {
         val raw = c.getSharedPreferences(PREFS, 0).getString(key, "[]") ?: "[]"

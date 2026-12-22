@@ -45,3 +45,9 @@ Le workflow se relance aussi automatiquement lorsqu'un fichier sous `android/` e
 ## Données et images
 
 Les playlists, destinations, associations aux touches et images sont conservées dans les données privées de l'application. Les données personnelles ne sont pas incluses dans le dépôt GitHub. Désinstaller l'application peut supprimer ces données. Une fonction d'export / import sera à ajouter avant une utilisation sans sauvegarde.
+
+## Carnet d’améliorations
+
+Le bouton **✎ Carnet** est accessible sur les pages Musique, Navigation et dans leurs bibliothèques. Le texte est enregistré progressivement dans le stockage privé de Coccinelle. Quand tu prépares une mise à jour, les commandes **Copier**, **Partager** (sélecteur d’app Android) ou **Exporter** (fichier UTF-8) permettent de transmettre le texte regroupé, uniquement à ton initiative. Rien n’est envoyé automatiquement et les notes restent dans le carnet après l’action.
+
+Le carnet fait partie des sauvegardes ZIP. Restaurer une sauvegarde plus ancienne sans carnet conserve les notes actuelles ; si deux carnets différents sont présents, ils sont regroupés afin de ne perdre aucune idée.

@@ -1,6 +1,8 @@
 package fr.deckandroid.app
 
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -67,6 +69,8 @@ fun DeckApp() {
     var restoreUri by remember { mutableStateOf<Uri?>(null) }
     var themeId by remember { mutableStateOf(DeckData.theme(context)) }
     var showThemePicker by remember { mutableStateOf(false) }
+    var showNotebook by remember { mutableStateOf(false) }
+    var improvementNotes by remember { mutableStateOf(DeckData.improvementNotes(context)) }
     val palette = DeckThemes.get(themeId)
     val exportBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) {
@@ -106,6 +110,7 @@ fun DeckApp() {
         musicSlots = DeckData.musicSlots(context)
         destinations = DeckData.destinations(context)
         navSlots = DeckData.navSlots(context)
+        improvementNotes = DeckData.improvementNotes(context)
         scope.launch {
             runCatching { DeckWidget().updateAll(context); NavDeckWidget().updateAll(context) }
         }
@@ -156,6 +161,13 @@ fun DeckApp() {
         onSurfaceVariant = palette.muted, outline = palette.border
     )) {
         CompositionLocalProvider(LocalDeckPalette provides palette) {
+        Column(Modifier.fillMaxSize().background(palette.backgroundTop)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { showNotebook = true }, modifier = Modifier.testTag("open-improvement-notebook")) {
+                    Text("✎ Carnet", color = palette.accent, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
         if (library == null) {
             Column(Modifier.fillMaxSize().background(if (pager.currentPage == 0) musicBg else navBg).padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -258,10 +270,25 @@ fun DeckApp() {
                 onPin = { d -> DeckData.pinNavWidget(context, d.id); scope.launch { NavDeckWidget().updateAll(context) }; Toast.makeText(context, "Destination épinglée dans le widget compact.", Toast.LENGTH_SHORT).show() }
             )
         }
+            }
+        }
         }
     }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = palette.accent, secondary = palette.accentSecondary, background = palette.backgroundTop, surface = palette.panel, onSurface = palette.text, onSurfaceVariant = palette.muted)) {
+    if (showNotebook) {
+        ImprovementNotebookDialog(
+            text = improvementNotes,
+            onChange = { value ->
+                improvementNotes = value
+                DeckData.saveImprovementNotes(context, value)
+            },
+            onDismiss = {
+                DeckData.saveImprovementNotes(context, improvementNotes)
+                showNotebook = false
+            }
+        )
+    }
     if (showThemePicker) {
         AlertDialog(
             onDismissRequest = { showThemePicker = false },
@@ -329,7 +356,7 @@ fun DeckApp() {
         AlertDialog(
             onDismissRequest = { restoreUri = null },
             title = { Text("Restaurer une sauvegarde ?") },
-            text = { Text("Les bibliothèques et réglages actuels seront remplacés par ceux de l'archive. Une copie de sécurité est créée avant la restauration.") },
+            text = { Text("Les bibliothèques et réglages actuels seront remplacés par ceux de l'archive. Le carnet d’améliorations conserve ses notes et ajoute celles de la sauvegarde si elles diffèrent. Une copie de sécurité est créée avant la restauration.") },
             confirmButton = {
                 TextButton(onClick = {
                     runCatching {
@@ -689,6 +716,61 @@ private fun launchAudioShortcut(context: Context, item: Playlist) {
                 .onFailure { Toast.makeText(context, "Aucune application ne peut ouvrir ce lien.", Toast.LENGTH_LONG).show() }
         }
     }
+}
+
+@Composable
+private fun ImprovementNotebookDialog(text: String, onChange: (String) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val consolidated = "Coccinelle — idées d’amélioration\n\n$text"
+    val canSendText = consolidated.length <= 100_000
+    val exportText = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) {
+            runCatching {
+                val output = requireNotNull(context.contentResolver.openOutputStream(uri, "wt")) { "Fichier inaccessible." }
+                output.use { it.write(consolidated.toByteArray(Charsets.UTF_8)) }
+            }.onSuccess { Toast.makeText(context, "Carnet exporté. Les notes sont conservées.", Toast.LENGTH_SHORT).show() }
+             .onFailure { Toast.makeText(context, "Impossible d’exporter le carnet.", Toast.LENGTH_LONG).show() }
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Carnet d’améliorations") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+                Text("Note tes idées au fil de l’utilisation. Elles restent sur cet appareil, sont sauvegardées automatiquement et ne sont envoyées que si tu choisis de les partager.")
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = onChange,
+                    label = { Text("Mes notes") },
+                    placeholder = { Text("Une idée, un détail à améliorer, un bug…") },
+                    minLines = 5,
+                    maxLines = 12,
+                    modifier = Modifier.fillMaxWidth().testTag("improvement-notebook-text")
+                )
+                Text("Le partage, la copie et l’export ne vident jamais le carnet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!canSendText) Text("Carnet volumineux : utilise l’export texte pour le transmettre en entier.", style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(enabled = text.isNotBlank() && canSendText, onClick = {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Idées Coccinelle", consolidated))
+                        Toast.makeText(context, "Carnet copié.", Toast.LENGTH_SHORT).show()
+                    }) { Text("Copier") }
+                    TextButton(enabled = text.isNotBlank() && canSendText, onClick = {
+                        runCatching {
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "Idées Coccinelle")
+                                putExtra(Intent.EXTRA_TEXT, consolidated)
+                            }
+                            context.startActivity(Intent.createChooser(intent, "Partager le carnet"))
+                        }.onFailure { Toast.makeText(context, "Aucune application de partage disponible.", Toast.LENGTH_LONG).show() }
+                    }) { Text("Partager") }
+                    TextButton(enabled = text.isNotBlank(), onClick = { exportText.launch("coccinelle-idees.txt") }) { Text("Exporter") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Fermer") } }
+    )
 }
 
 @Composable

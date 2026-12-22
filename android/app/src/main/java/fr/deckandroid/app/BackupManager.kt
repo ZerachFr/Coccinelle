@@ -121,6 +121,12 @@ object BackupManager {
         }
         remapField(settings, "playlists", "localAudioPath", restoredAudio)
 
+        // Restoring an older archive must never discard the active improvement notebook.
+        // Keep both texts when they genuinely differ; repeated restores of the same text are idempotent.
+        val currentNotes = DeckData.improvementNotes(context)
+        val restoredNotes = settings.optString(DeckData.IMPROVEMENT_NOTES, "")
+        settings.put(DeckData.IMPROVEMENT_NOTES, mergeImprovementNotes(currentNotes, restoredNotes))
+
         val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear()
         val settingKeys = settings.keys()
         while (settingKeys.hasNext()) {
@@ -136,6 +142,13 @@ object BackupManager {
             }
         }
         check(editor.commit()) { "Impossible d'enregistrer les données restaurées." }
+    }
+
+    internal fun mergeImprovementNotes(current: String, restored: String): String = when {
+        current.isBlank() -> restored
+        restored.isBlank() || current.contains(restored) -> current
+        restored.contains(current) -> restored
+        else -> current + "\n\n--- Notes de la sauvegarde restaurée ---\n\n" + restored
     }
 
     private fun collectImages(
