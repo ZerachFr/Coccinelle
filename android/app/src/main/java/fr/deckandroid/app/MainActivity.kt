@@ -44,6 +44,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.lifecycle.lifecycleScope
 import java.io.File
 import java.io.FileOutputStream
@@ -644,6 +646,10 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
     var imagePath by remember(initial?.id) { mutableStateOf(initial?.imagePath.orEmpty()) }
     var localAudioPath by remember(initial?.id) { mutableStateOf(initial?.localAudioPath.orEmpty()) }
     var playerPackage by remember(initial?.id) { mutableStateOf(initial?.localPlayerPackage.orEmpty()) }
+    var playerComponent by remember(initial?.id) { mutableStateOf(initial?.localPlayerComponent.orEmpty()) }
+    var localAudioPaths by remember(initial?.id) { mutableStateOf(initial?.localAudioPaths.orEmpty()) }
+    val draftId = remember(initial?.id) { initial?.id ?: UUID.randomUUID().toString() }
+    var playerOptions by remember { mutableStateOf<List<ExternalPlayer>?>(null) }
     var externalUrl by remember(initial?.id) { mutableStateOf(initial?.externalUrl.orEmpty()) }
     var error by remember { mutableStateOf("") }
     var resolving by remember { mutableStateOf(false) }
@@ -652,11 +658,33 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
         if (uri != null) runCatching { imagePath = saveCoverImage(context, uri) }.onFailure { error = "Impossible de lire cette image." }
     }
     val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runCatching {
-            localAudioPath = saveAudioFile(context, uri)
-            audioType = "local"
-            error = ""
-        }.onFailure { error = "Impossible d'importer ce fichier audio." }
+        if (uri != null) scope.launch {
+            resolving = true
+            runCatching { withContext(Dispatchers.IO) { saveAudioFile(context, uri) } }.onSuccess {
+                localAudioPath = it; audioType = "local"; error = ""; playerPackage = ""; playerComponent = ""
+            }.onFailure { error = "Impossible d'importer ce fichier audio." }
+            resolving = false
+        }
+    }
+    val playlistPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) scope.launch {
+            if (localAudioPaths.size + uris.size > MAX_LOCAL_PLAYLIST_TRACKS) {
+                error = "Une playlist peut contenir jusqu’à $MAX_LOCAL_PLAYLIST_TRACKS pistes."; return@launch
+            }
+            resolving = true
+            runCatching { withContext(Dispatchers.IO) {
+                val added = mutableListOf<String>()
+                try { uris.forEach { added.add(saveAudioFile(context, it)) }; added.toList() }
+                catch (e: Exception) { added.forEach { File(it).delete() }; throw e }
+            } }.onSuccess {
+                localAudioPaths = localAudioPaths + it; error = ""; playerPackage = ""; playerComponent = ""
+            }.onFailure { error = "Impossible d’importer les fichiers audio. Les anciennes pistes restent intactes." }
+            resolving = false
+        }
+    }
+    fun choosePlayer() {
+        val draft = Playlist(id = draftId, name = name, audioType = audioType, localAudioPath = localAudioPath, localAudioPaths = localAudioPaths)
+        playerOptions = externalAudioPlayers(context, draft)
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -665,9 +693,12 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.heightIn(max = 540.dp).verticalScroll(rememberScrollState())) {
                 OutlinedTextField(name, { name = it }, label = { Text("Nom du raccourci") }, singleLine = true)
                 Text("TYPE DE CONTENU", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-                listOf("youtube" to "YouTube Music", "pocketcasts" to "Pocket Casts", "audible" to "Audible", "local" to "Fichier audio local").forEach { (key, label) ->
+                listOf("youtube" to "YouTube Music", "pocketcasts" to "Pocket Casts", "audible" to "Audible", "local" to "Fichier audio local", "local_playlist" to "Playlist locale", "tunein" to "Radio TuneIn").forEach { (key, label) ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = audioType == key, enabled = !resolving, onClick = { audioType = key; error = "" })
+                        RadioButton(selected = audioType == key, enabled = !resolving, onClick = {
+                            if (key != audioType) { playerPackage = ""; playerComponent = ""; if (key == "local_playlist" && localAudioPaths.isEmpty() && localAudioPath.isNotBlank()) localAudioPaths = listOf(localAudioPath) }
+                            audioType = key; error = ""
+                        })
                         Text(label, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 4.dp))
                     }
                 }
@@ -696,12 +727,33 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
                         OutlinedTextField(externalUrl, { externalUrl = it }, label = { Text("Lien du livre Audible (facultatif)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true)
                     }
                     "local" -> {
-                        TextButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }) { Text(if (localAudioPath.isBlank()) "Choisir un fichier audio" else "Remplacer le fichier audio") }
-                        Text(localAudioPath.substringAfterLast('/').ifBlank { "Aucun fichier sélectionné" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
-                        Text(if (playerPackage.isBlank()) "Lecteur : choix mémorisé à la prochaine lecture" else "Lecteur choisi : ${localPlayerLabel(context, playerPackage)}", fontWeight = FontWeight.SemiBold)
-                        if (playerPackage.isNotBlank()) TextButton(onClick = { playerPackage = "" }, modifier = Modifier.testTag("reset-local-player")) { Text("Changer de lecteur à la prochaine lecture") }
+                        TextButton(enabled = !resolving, onClick = { audioPicker.launch(arrayOf("audio/*")) }) { Text(if (localAudioPath.isBlank()) "Choisir un fichier audio" else "Remplacer le fichier audio") }
+                        Text(localAudioDisplayName(localAudioPath).ifBlank { "Aucun fichier sélectionné" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                         Text("Le fichier est copié dans Coccinelle et inclus dans les sauvegardes ZIP.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    "local_playlist" -> {
+                        TextButton(enabled = !resolving, onClick = { playlistPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.testTag("add-local-tracks")) { Text("+ Ajouter des fichiers audio") }
+                        Text("${localAudioPaths.size} piste(s) — lecture dans l’ordre ci-dessous.", fontWeight = FontWeight.SemiBold)
+                        localAudioPaths.forEachIndexed { index, path ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("${index + 1}. ${localAudioDisplayName(path)}", modifier = Modifier.weight(1f), maxLines = 2, style = MaterialTheme.typography.bodySmall)
+                                TextButton(enabled = index > 0 && !resolving, onClick = { localAudioPaths = localAudioPaths.toMutableList().apply { add(index - 1, removeAt(index)) } }) { Text("↑") }
+                                TextButton(enabled = index < localAudioPaths.lastIndex && !resolving, onClick = { localAudioPaths = localAudioPaths.toMutableList().apply { add(index + 1, removeAt(index)) } }) { Text("↓") }
+                                TextButton(enabled = !resolving, onClick = { localAudioPaths = localAudioPaths.filterIndexed { i, _ -> i != index } }) { Text("×") }
+                            }
+                        }
+                        Text("Coccinelle transmet une liste M3U au lecteur choisi. Celui-ci doit accepter les playlists M3U et les fichiers partagés par Android ; teste-le à l’arrêt avant de partir.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    "tunein" -> {
+                        OutlinedTextField(externalUrl, { externalUrl = it }, label = { Text("Lien de la station TuneIn") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
+                        Text("Depuis TuneIn, utilise Partager sur une station puis colle le lien. Coccinelle ouvrira la station dans TuneIn si compatible, sinon dans le navigateur ; la lecture automatique dépend de TuneIn.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                if (audioType in setOf("local", "local_playlist")) {
+                    Text(if (playerPackage.isBlank()) "Lecteur non choisi" else "Lecteur choisi : ${localPlayerLabel(context, playerPackage)}", fontWeight = FontWeight.SemiBold)
+                    TextButton(enabled = !resolving && (if (audioType == "local") localAudioPath.isNotBlank() else localAudioPaths.isNotEmpty()), onClick = ::choosePlayer, modifier = Modifier.testTag("choose-local-player")) { Text(if (playerPackage.isBlank()) "Choisir le lecteur" else "Changer le lecteur") }
+                    if (playerPackage.isNotBlank()) TextButton(onClick = { playerPackage = ""; playerComponent = "" }, modifier = Modifier.testTag("reset-local-player")) { Text("Oublier le lecteur") }
+                    Text("Le widget ouvrira directement le lecteur sélectionné. Choisis-le avant de prendre la route.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { imagePicker.launch("image/*") }) { Text(if (imagePath.isBlank()) "Choisir une pochette" else "Changer la pochette") }
@@ -733,15 +785,21 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
                 error = "Donne un nom à ce raccourci."
             } else if (audioType == "local" && localAudioPath.isBlank()) {
                 error = "Choisis un fichier audio."
+            } else if (audioType == "local_playlist" && localAudioPaths.isEmpty()) {
+                error = "Ajoute au moins un fichier audio à la playlist."
+            } else if (audioType == "tunein" && tuneInStationUrl(externalUrl) == null) {
+                error = "Colle un lien de station TuneIn (tunein.com/radio/… ou tun.in/…)."
             } else if (audioType == "audible" && externalUrl.isNotBlank() && !isAudibleUrl(externalUrl)) {
                 error = "Colle un lien provenant d'Audible (audible.fr, audible.com, etc.)."
             } else {
-                onSave(Playlist(id = initial?.id ?: UUID.randomUUID().toString(), name = name.trim(),
+                onSave(Playlist(id = draftId, name = name.trim(),
                     imagePath = imagePath, addedAt = initial?.addedAt ?: System.currentTimeMillis(),
                     lastPlayedAt = initial?.lastPlayedAt ?: 0, plays = initial?.plays ?: 0,
-                    audioType = audioType, localAudioPath = localAudioPath,
-                    externalUrl = if (audioType == "audible") externalUrl.trim() else "",
-                    localPlayerPackage = if (audioType == "local") playerPackage else ""))
+                    audioType = audioType, localAudioPath = if (audioType == "local") localAudioPath else "",
+                    externalUrl = if (audioType in setOf("audible", "tunein")) externalUrl.trim() else "",
+                    localPlayerPackage = if (audioType in setOf("local", "local_playlist")) playerPackage else "",
+                    localPlayerComponent = if (audioType in setOf("local", "local_playlist")) playerComponent else "",
+                    localAudioPaths = if (audioType == "local_playlist") localAudioPaths else emptyList()))
             }
         }) { Text(if (resolving) "Recherche…" else "Enregistrer") } },
         dismissButton = {
@@ -751,6 +809,18 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
             }
         }
     )
+    playerOptions?.let { options ->
+        AlertDialog(onDismissRequest = { playerOptions = null }, title = { Text("Choisir le lecteur externe") }, text = {
+            if (options.isEmpty()) Text("Aucun lecteur compatible n’a été trouvé pour ce format. Installe ou configure un lecteur qui le prend en charge.")
+            else LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                items(options) { option ->
+                    TextButton(onClick = {
+                        playerPackage = option.component.packageName; playerComponent = option.component.flattenToString(); playerOptions = null
+                    }, modifier = Modifier.fillMaxWidth().testTag("player-option-${option.component.packageName}")) { Text(option.label + if (playerComponent == option.component.flattenToString()) " ✓" else "") }
+                }
+            }
+        }, confirmButton = { TextButton(onClick = { playerOptions = null }) { Text("Fermer") } })
+    }
 }
 
 private fun saveAudioFile(context: Context, uri: Uri): String {
@@ -760,13 +830,19 @@ private fun saveAudioFile(context: Context, uri: Uri): String {
             if (cursor.moveToFirst()) cursor.getString(0) else null
         }
     }.getOrNull().orEmpty().ifBlank { "audio-" + UUID.randomUUID() }
-    val safeName = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(100)
-    val target = File(directory, UUID.randomUUID().toString() + "-" + safeName)
-    context.contentResolver.openInputStream(uri).use { input ->
-        requireNotNull(input) { "Fichier illisible" }
-        target.outputStream().buffered().use { output -> input.copyTo(output) }
+    val suffix = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(context.contentResolver.getType(uri).orEmpty()).orEmpty()
+    val safeName = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_").takeLast(100).let {
+        if (!it.contains('.') && suffix.isNotBlank()) "$it.$suffix" else it
     }
-    return target.absolutePath
+    val target = File(directory, UUID.randomUUID().toString() + "-" + safeName)
+    try {
+        context.contentResolver.openInputStream(uri).use { input ->
+            requireNotNull(input) { "Fichier illisible" }
+            target.outputStream().buffered().use { output -> input.copyTo(output) }
+        }
+        require(target.length() > 0) { "Fichier vide" }
+        return target.absolutePath
+    } catch (error: Exception) { target.delete(); throw error }
 }
 
 @Composable

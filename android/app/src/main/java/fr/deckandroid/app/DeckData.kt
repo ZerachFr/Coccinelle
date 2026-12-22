@@ -17,7 +17,9 @@ data class Playlist(
     val audioType: String = "youtube",
     val localAudioPath: String = "",
     val externalUrl: String = "",
-    val localPlayerPackage: String = ""
+    val localPlayerPackage: String = "",
+    val localPlayerComponent: String = "",
+    val localAudioPaths: List<String> = emptyList()
 )
 
 data class MusicSlot(val index: Int, val playlistId: String = "")
@@ -52,7 +54,8 @@ object DeckData {
                 id = o.getString("id"), name = o.optString("name"), videoId = o.optString("videoId"),
                 imagePath = o.optString("imagePath"), addedAt = o.optLong("addedAt"),
                 lastPlayedAt = o.optLong("lastPlayedAt"), plays = o.optInt("plays"),
-                audioType = o.optString("audioType", "youtube"), localAudioPath = o.optString("localAudioPath"), externalUrl = o.optString("externalUrl"), localPlayerPackage = o.optString("localPlayerPackage")
+                audioType = o.optString("audioType", "youtube"), localAudioPath = o.optString("localAudioPath"), externalUrl = o.optString("externalUrl"), localPlayerPackage = o.optString("localPlayerPackage"), localPlayerComponent = o.optString("localPlayerComponent"),
+                localAudioPaths = o.optJSONArray("localAudioPaths")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf(String::isNotBlank) } }.orEmpty()
             )
         }.getOrNull()
     }
@@ -78,12 +81,12 @@ object DeckData {
     }
 
     fun savePlaylists(c: Context, items: List<Playlist>) = writeArray(c, PLAYLISTS, JSONArray().apply {
-        items.forEach { p -> put(JSONObject().put("id", p.id).put("name", p.name).put("videoId", p.videoId).put("imagePath", p.imagePath).put("addedAt", p.addedAt).put("lastPlayedAt", p.lastPlayedAt).put("plays", p.plays).put("audioType", p.audioType).put("localAudioPath", p.localAudioPath).put("externalUrl", p.externalUrl).put("localPlayerPackage", p.localPlayerPackage)) }
+        items.forEach { p -> put(JSONObject().put("id", p.id).put("name", p.name).put("videoId", p.videoId).put("imagePath", p.imagePath).put("addedAt", p.addedAt).put("lastPlayedAt", p.lastPlayedAt).put("plays", p.plays).put("audioType", p.audioType).put("localAudioPath", p.localAudioPath).put("externalUrl", p.externalUrl).put("localPlayerPackage", p.localPlayerPackage).put("localPlayerComponent", p.localPlayerComponent).put("localAudioPaths", JSONArray(p.localAudioPaths))) }
     })
 
-    fun setLocalPlayerPackage(c: Context, id: String, packageName: String) {
+    fun setLocalPlayerPackage(c: Context, id: String, packageName: String, component: String = "") {
         val current = playlists(c)
-        savePlaylists(c, current.map { if (it.id == id && it.audioType == "local") it.copy(localPlayerPackage = packageName) else it })
+        savePlaylists(c, current.map { if (it.id == id && it.audioType in setOf("local", "local_playlist")) it.copy(localPlayerPackage = packageName, localPlayerComponent = component) else it })
     }
 
     fun saveMusicSlots(c: Context, items: List<MusicSlot>) = writeArray(c, MUSIC_SLOTS, JSONArray().apply {

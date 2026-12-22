@@ -45,7 +45,7 @@ internal object LegacyBackupParser {
                 .put("id", id).put("name", requiredText(p, "name")).put("videoId", p.optString("videoId"))
                 .put("imagePath", cover(p, "legacy-music-$i"))
                 .put("addedAt", p.optLong("addedAt")).put("lastPlayedAt", p.optLong("lastPlayedAt")).put("plays", p.optInt("plays"))
-                .put("audioType", "youtube").put("localAudioPath", "").put("externalUrl", "").put("localPlayerPackage", ""))
+                .put("audioType", "youtube").put("localAudioPath", "").put("externalUrl", "").put("localPlayerPackage", "").put("localPlayerComponent", "").put("localAudioPaths", JSONArray()))
         }
 
         val destinations = JSONArray()

@@ -2,10 +2,14 @@
     <queries>
         <package android:name="au.com.shiftyjelly.pocketcasts" />
         <package android:name="com.audible.application" />
+        <package android:name="tunein.player" />
+        <package android:name="radiotime.player" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="audio/*" />
         </intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="application/vnd.apple.mpegurl" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="application/x-mpegurl" /></intent>
     </queries>
     <uses-permission android:name="android.permission.INTERNET" />
     <application
@@ -38,7 +42,6 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.NoDisplay" />
-        <receiver android:name=".LocalPlayerSelectedReceiver" android:exported="false" />
         <receiver android:name=".DeckWidgetReceiver" android:exported="true" android:label="@string/widget_music_name">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck_widget_info" />

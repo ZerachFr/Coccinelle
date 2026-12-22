@@ -35,7 +35,7 @@ android {
     }
 
     buildTypes {
-        getByName("debug") { versionNameSuffix = "-audio3" }
+        getByName("debug") { versionNameSuffix = "-remote4" }
         getByName("release") {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false

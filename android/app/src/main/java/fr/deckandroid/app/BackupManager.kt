@@ -32,7 +32,7 @@ object BackupManager {
         val imageFiles = linkedMapOf<String, File>()
         val audioMap = JSONObject()
         collectImages(settings, "playlists", "music", imageMap, imageFiles)
-        collectFiles(settings, "playlists", "localAudioPath", "audio", audioMap, imageFiles)
+        collectAudioFiles(context, settings, audioMap, imageFiles)
         collectImages(settings, "destination_library", "navigation", imageMap, imageFiles)
 
         val manifest = JSONObject()
@@ -129,76 +129,75 @@ object BackupManager {
     }
 
     private fun restoreZip(context: Context, input: InputStream) {
-        val entries = linkedMapOf<String, ByteArray>()
-        ZipInputStream(input.buffered()).use { zip ->
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                require(!entry.isDirectory && !entry.name.startsWith("/") && !entry.name.contains("..")) {
-                    "Archive invalide : chemin non autorisé."
-                }
-                require(entry.name == MANIFEST || entry.name == SETTINGS || (entry.name.startsWith("images/") || entry.name.startsWith("files/audio/"))) {
-                    "Archive invalide : fichier inattendu."
-                }
-                require(!entries.containsKey(entry.name)) { "Archive invalide : fichier en double." }
-                entries[entry.name] = zip.readBytes()
-                zip.closeEntry()
-            }
+        // Playlists may contain many large audio files. Stage entries on disk, not in RAM.
+        val staging = File(context.cacheDir, "coccinelle-restore-" + java.util.UUID.randomUUID()).apply {
+            require(mkdirs()) { "Impossible de préparer la restauration." }
         }
-
-        val manifest = JSONObject(entries[MANIFEST]?.toString(Charsets.UTF_8)
-            ?: throw IllegalArgumentException("Le fichier manifest.json est absent."))
-        require(manifest.optString("format") == "coccinelle-backup") { "Ce fichier n'est pas une sauvegarde Coccinelle." }
-        require(manifest.optInt("schemaVersion", -1) == BACKUP_VERSION) { "Version de sauvegarde non prise en charge." }
-        val settings = JSONObject(entries[SETTINGS]?.toString(Charsets.UTF_8)
-            ?: throw IllegalArgumentException("Le fichier settings.json est absent."))
-        val imageMap = manifest.optJSONObject("imageMap") ?: JSONObject()
-        val audioMap = manifest.optJSONObject("audioMap") ?: JSONObject()
-
-        // Preserve the current installation before applying the validated archive.
-        val safety = File(context.cacheDir, "coccinelle-before-restore.zip")
-        FileOutputStream(safety).use { export(context, it) }
-
-        val created = mutableListOf<File>()
         try {
-            val restoredPaths = JSONObject()
-            val imageRoot = File(context.filesDir, "images").apply { mkdirs() }
-            val keys = imageMap.keys()
-            while (keys.hasNext()) {
-                val oldPath = keys.next()
-                val archivePath = imageMap.optString(oldPath)
-                require(archivePath.startsWith("images/")) { "Archive invalide : référence image inattendue." }
-                val bytes = requireNotNull(entries[archivePath]) { "Archive invalide : une image annoncée est absente." }
-                val fileName = archivePath.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_").takeLast(70)
-                val target = File.createTempFile("restored-", "-$fileName", imageRoot)
-                created.add(target)
-                FileOutputStream(target).use { it.write(bytes) }
-                restoredPaths.put(oldPath, target.absolutePath)
+            val entries = linkedMapOf<String, File>()
+            ZipInputStream(input.buffered()).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    require(!entry.isDirectory && !entry.name.startsWith("/") && !entry.name.contains("..")) { "Archive invalide : chemin non autorisé." }
+                    require(entry.name == MANIFEST || entry.name == SETTINGS || entry.name.startsWith("images/") || entry.name.startsWith("files/audio/")) { "Archive invalide : fichier inattendu." }
+                    require(!entries.containsKey(entry.name) && entries.size < 10_000) { "Archive invalide : fichier en double ou trop de fichiers." }
+                    val file = File.createTempFile("entry-", ".tmp", staging)
+                    val metadata = entry.name == MANIFEST || entry.name == SETTINGS
+                    file.outputStream().buffered().use { out ->
+                        val buffer = ByteArray(64 * 1024)
+                        var total = 0L
+                        while (true) {
+                            val count = zip.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (metadata) require(total <= 16L * 1024 * 1024) { "Métadonnées de sauvegarde trop volumineuses." }
+                            out.write(buffer, 0, count)
+                        }
+                    }
+                    entries[entry.name] = file
+                    zip.closeEntry()
+                }
             }
+            val manifest = JSONObject(entries[MANIFEST]?.readText(Charsets.UTF_8) ?: throw IllegalArgumentException("Le fichier manifest.json est absent."))
+            require(manifest.optString("format") == "coccinelle-backup") { "Ce fichier n'est pas une sauvegarde Coccinelle." }
+            require(manifest.optInt("schemaVersion", -1) == BACKUP_VERSION) { "Version de sauvegarde non prise en charge." }
+            val settings = JSONObject(entries[SETTINGS]?.readText(Charsets.UTF_8) ?: throw IllegalArgumentException("Le fichier settings.json est absent."))
+            val imageMap = manifest.optJSONObject("imageMap") ?: JSONObject()
+            val audioMap = manifest.optJSONObject("audioMap") ?: JSONObject()
 
-            remapImages(settings, "playlists", restoredPaths)
-            remapImages(settings, "destination_library", restoredPaths)
-
-            val restoredAudio = JSONObject()
-            val audioRoot = File(context.filesDir, "audio").apply { mkdirs() }
-            val audioKeys = audioMap.keys()
-            while (audioKeys.hasNext()) {
-                val oldPath = audioKeys.next()
-                val archivePath = audioMap.optString(oldPath)
-                require(archivePath.startsWith("files/audio/")) { "Archive invalide : référence audio inattendue." }
-                val bytes = requireNotNull(entries[archivePath]) { "Archive invalide : un fichier audio annoncé est absent." }
-                val fileName = archivePath.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_").takeLast(70)
-                val target = File.createTempFile("restored-", "-$fileName", audioRoot)
-                created.add(target)
-                FileOutputStream(target).use { it.write(bytes) }
-                restoredAudio.put(oldPath, target.absolutePath)
+            val safety = File(context.cacheDir, "coccinelle-before-restore.zip")
+            FileOutputStream(safety).use { export(context, it) }
+            val created = mutableListOf<File>()
+            fun restorePaths(map: JSONObject, prefix: String, root: File): JSONObject {
+                root.mkdirs()
+                val result = JSONObject()
+                val keys = map.keys()
+                while (keys.hasNext()) {
+                    val oldPath = keys.next()
+                    val archivePath = map.optString(oldPath)
+                    require(archivePath.startsWith(prefix)) { "Archive invalide : référence inattendue." }
+                    val staged = requireNotNull(entries[archivePath]) { "Archive invalide : un fichier annoncé est absent." }
+                    val fileName = archivePath.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_").takeLast(70)
+                    val target = File.createTempFile("restored-", "-$fileName", root)
+                    created.add(target)
+                    staged.inputStream().buffered().use { source -> target.outputStream().buffered().use { source.copyTo(it) } }
+                    result.put(oldPath, target.absolutePath)
+                }
+                return result
             }
-            remapField(settings, "playlists", "localAudioPath", restoredAudio)
-            applySettings(context, settings)
-        } catch (error: Exception) {
-            // New files use unique names; no original cover or audio file is overwritten.
-            created.forEach { it.delete() }
-            throw error
-        }
+            try {
+                val images = restorePaths(imageMap, "images/", File(context.filesDir, "images"))
+                remapImages(settings, "playlists", images)
+                remapImages(settings, "destination_library", images)
+                val audio = restorePaths(audioMap, "files/audio/", File(context.filesDir, "audio"))
+                remapField(settings, "playlists", "localAudioPath", audio)
+                remapAudioLists(settings, audio)
+                applySettings(context, settings)
+            } catch (error: Exception) {
+                created.forEach { it.delete() }
+                throw error
+            }
+        } finally { staging.deleteRecursively() }
     }
 
     private fun applySettings(context: Context, settings: JSONObject) {
@@ -280,20 +279,40 @@ object BackupManager {
     }
 
 
-    private fun collectFiles(
-        settings: JSONObject, key: String, field: String, folder: String,
-        pathMap: JSONObject, files: MutableMap<String, File>
-    ) {
-        val array = runCatching { JSONArray(settings.optString(key, "[]")) }.getOrNull() ?: return
-        for (i in 0 until array.length()) {
-            val item = array.optJSONObject(i) ?: continue
-            val path = item.optString(field)
-            val file = path.takeIf { it.isNotBlank() }?.let(::File) ?: continue
-            if (!file.isFile) continue
-            val archivePath = "files/$folder/${i}_${file.name.replace(Regex("[^A-Za-z0-9._-]"), "_")}"
+    private fun collectAudioFiles(context: Context, settings: JSONObject, pathMap: JSONObject, files: MutableMap<String, File>) {
+        val array = runCatching { JSONArray(settings.optString("playlists", "[]")) }.getOrNull() ?: return
+        val root = File(context.filesDir, "audio").canonicalFile
+        fun collect(path: String) {
+            if (path.isBlank() || pathMap.has(path)) return
+            val file = File(path).canonicalFile
+            if (!file.path.startsWith(root.path + File.separator) || !file.isFile) return
+            val archivePath = "files/audio/${pathMap.length()}_${file.name.replace(Regex("[^A-Za-z0-9._-]"), "_")}"
             pathMap.put(path, archivePath)
             files[archivePath] = file
         }
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            collect(item.optString("localAudioPath"))
+            item.optJSONArray("localAudioPaths")?.let { paths -> for (j in 0 until paths.length()) collect(paths.optString(j)) }
+        }
+    }
+
+    private fun remapAudioLists(settings: JSONObject, paths: JSONObject) {
+        val array = runCatching { JSONArray(settings.optString("playlists", "[]")) }.getOrNull() ?: return
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            val old = item.optJSONArray("localAudioPaths") ?: continue
+            val remapped = JSONArray()
+            for (j in 0 until old.length()) {
+                val path = old.optString(j)
+                val replacement = paths.optString(path)
+                // Preserve a missing item's position/name without retaining an unsafe absolute path.
+                if (replacement.isNotBlank()) remapped.put(replacement)
+                else if (path.isNotBlank()) remapped.put("missing-audio:" + File(path).name.removePrefix("missing-audio:"))
+            }
+            item.put("localAudioPaths", remapped)
+        }
+        settings.put("playlists", array.toString())
     }
 
     private fun remapField(settings: JSONObject, key: String, field: String, paths: JSONObject) {

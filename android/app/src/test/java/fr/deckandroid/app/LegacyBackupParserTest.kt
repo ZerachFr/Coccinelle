@@ -23,6 +23,8 @@ class LegacyBackupParserTest {
         assertEquals(1, playlists.length())
         assertEquals("youtube", playlists.getJSONObject(0).getString("audioType"))
         assertEquals("", playlists.getJSONObject(0).getString("localPlayerPackage"))
+        assertEquals("", playlists.getJSONObject(0).getString("localPlayerComponent"))
+        assertEquals(0, playlists.getJSONObject(0).getJSONArray("localAudioPaths").length())
         assertEquals(4, playlists.getJSONObject(0).getInt("plays"))
         assertEquals("legacy-music-0", playlists.getJSONObject(0).getString("imagePath"))
         assertArrayEquals(byteArrayOf(1, 2, 3), result.covers.getValue("legacy-music-0"))
