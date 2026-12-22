@@ -1,4 +1,4 @@
-name: Build Deck APK
+name: Build Coccinelle APK
 
 on:
   workflow_dispatch:
@@ -39,13 +39,31 @@ jobs:
         with:
           gradle-version: '8.13'
 
-      - name: Build debug APK
-        run: gradle --no-daemon :app:assembleDebug
+      - name: Prepare permanent signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::Missing GitHub Actions secret ANDROID_KEYSTORE_BASE64"
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/coccinelle-release.jks"
+          test -s "$RUNNER_TEMP/coccinelle-release.jks"
+          chmod 600 "$RUNNER_TEMP/coccinelle-release.jks"
+
+      - name: Build signed release APK
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/coccinelle-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          gradle --no-daemon :app:assembleRelease -PVERSION_CODE=${{ github.run_number }}
 
       - name: Publish APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Deck-Android-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Coccinelle-Android-release-${{ github.run_number }}
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
