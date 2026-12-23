@@ -471,7 +471,7 @@ private fun DeckTile(number: Int, title: String, imagePath: String, accent: Colo
             .combinedClickable(onClick = onTap, onLongClick = onLong)
     ) {
         if (bitmap != null) Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().glassTileOverlay())
+        GlassTileOverlay()
         Text(number.toString().padStart(2, '0'), color = palette.text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.TopStart).padding(10.dp).background(palette.panel.copy(alpha = .82f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 5.dp))
         Text(title, color = palette.text, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 2, modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 12.dp, vertical = 13.dp))
         if (title.startsWith("Ajouter")) Text("+", color = palette.accent.copy(alpha = .95f), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.align(Alignment.Center))
