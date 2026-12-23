@@ -65,12 +65,19 @@ class ShuffleExperimentTest {
                 ShuffleSettings.setMode(context, ShuffleExperimentMode.SESSION)
                 assertFalse(YoutubeShuffleExperiment.launchIfEnabled(context,Playlist("test", "Radio",audioType="tunein")) { fail("unexpected fallback") })
                 assertFalse(YoutubeShuffleExperiment.launchIfEnabled(context, Playlist("test", "Test"), allowSessionProbe = false) { fail("widget must open immediately") })
-                // Clean emulator has no YouTube Music application; no controller can be opened.
-                assertNull(youtubeMusicTarget(context,Playlist("test", "Test"),ShuffleExperimentMode.SESSION))
-                var launched = false
-                assertTrue(YoutubeShuffleExperiment.launchIfEnabled(context,Playlist("test", "Test")) { launched = true })
-                assertTrue(launched)
-                assertTrue(ShuffleSettings.result(context).contains("indisponible"))
+                // Some Google emulator images resolve YouTube Music. Inspect the target without launching it.
+                youtubeMusicTarget(context, Playlist("test", "Test"), ShuffleExperimentMode.LINK)?.let { target ->
+                    assertEquals(YOUTUBE_MUSIC_PACKAGE, target.`package`)
+                    assertEquals("1", target.data?.getQueryParameter("shuffle"))
+                }
+                // Inject an unavailable resolver; the fallback must be deterministic on every device.
+                for (mode in listOf(ShuffleExperimentMode.SESSION, ShuffleExperimentMode.LINK)) {
+                    ShuffleSettings.setMode(context, mode)
+                    var launched = false
+                    assertTrue(YoutubeShuffleExperiment.launchIfEnabled(context, Playlist("test", "Test"), resolveTarget = { _,_,_ -> null }) { launched = true })
+                    assertTrue(launched)
+                    assertTrue(ShuffleSettings.result(context).contains("indisponible"))
+                }
             }
         } finally {
             instrumentation.runOnMainSync { ShuffleSettings.setMode(context, oldMode); ShuffleSettings.result(context, oldResult) }

@@ -53,13 +53,17 @@ internal object YoutubeShuffleExperiment {
     }
 
     /** Returns false for every ordinary shortcut and with the experiment disabled. */
-    fun launchIfEnabled(context: Context, item: Playlist, allowSessionProbe: Boolean = true, fallback: () -> Unit): Boolean {
+    fun launchIfEnabled(
+        context: Context, item: Playlist, allowSessionProbe: Boolean = true,
+        resolveTarget: (Context, Playlist, ShuffleExperimentMode) -> Intent? = ::youtubeMusicTarget,
+        fallback: () -> Unit
+    ): Boolean {
         val app = context.applicationContext
         val mode = ShuffleSettings.mode(app)
         if (item.audioType != "youtube" || mode == ShuffleExperimentMode.OFF) return false
         // NoDisplay widget activities must open their target immediately, not after a background bind.
         if (mode == ShuffleExperimentMode.SESSION && !allowSessionProbe) return false
-        val target = runCatching { youtubeMusicTarget(app, item, mode) }.getOrNull()
+        val target = runCatching { resolveTarget(app, item, mode) }.getOrNull()?.takeIf { it.`package` == YOUTUBE_MUSIC_PACKAGE }
         if (target == null) {
             report(app, "Aléatoire : YouTube Music indisponible. Ouverture habituelle.")
             fallback(); return true
