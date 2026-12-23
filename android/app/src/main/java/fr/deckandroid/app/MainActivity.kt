@@ -348,7 +348,6 @@ fun DeckApp(widgetRequest: Pair<String, Long>? = null, resumeSignal: Long = 0L) 
             onChangeNavigationApp = { destination, app ->
                 DeckData.saveDestinations(context, destinations.map { if (it.id == destination.id) it.copy(app = app) else it })
                 reload()
-                assignNavSlot = null
             },
             onPick = { id -> DeckData.saveNavSlots(context, navSlots.map { if (it.index == slot) it.copy(destinationId = id) else it }); assignNavSlot = null; reload() },
             onAdd = { pendingNavSlot = slot; assignNavSlot = null; addingDestination = true },

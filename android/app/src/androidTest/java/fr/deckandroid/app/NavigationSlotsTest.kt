@@ -1,6 +1,8 @@
 package fr.deckandroid.app
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
@@ -41,9 +43,13 @@ class NavigationSlotsTest {
                 compose.waitForIdle()
                 assertEquals(first.copy(app = "waze"), DeckData.destinations(context).first())
                 assertEquals(first.id, DeckData.navSlots(context).first { it.index == 2 }.destinationId)
-                compose.onNodeWithTag("nav-slot-1").performTouchInput { longClick() }
+                // Changing the active GPS keeps this picker open with the selection highlighted.
+                compose.onNodeWithText("Charger la destination 1").assertIsDisplayed()
+                compose.onNodeWithTag("nav-app-waze").assertIsSelected()
+                compose.onNodeWithTag("nav-app-abrp").assertIsNotEnabled()
+                compose.onNodeWithTag("source-filter-toggle").assertDoesNotExist()
                 compose.onNodeWithTag("nav-app-maps").performClick()
-                compose.onNodeWithTag("nav-slot-1").performTouchInput { longClick() }
+                compose.onNodeWithTag("nav-app-maps").assertIsSelected()
                 compose.onNodeWithText("Emplacement vide").performClick()
                 compose.waitForIdle()
                 assertEquals(library, DeckData.destinations(context))

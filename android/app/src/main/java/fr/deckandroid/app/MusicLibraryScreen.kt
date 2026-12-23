@@ -32,7 +32,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
 @Composable
-private fun PlaylistBrowser(items: List<Playlist>, sort: String, onSort: (String) -> Unit, modifier: Modifier = Modifier, navigation: Boolean = false, row: @Composable (Playlist) -> Unit) {
+private fun PlaylistBrowser(items: List<Playlist>, sort: String, onSort: (String) -> Unit, modifier: Modifier = Modifier, navigation: Boolean = false, showSourceFilter: Boolean = true, row: @Composable (Playlist) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var untagged by rememberSaveable { mutableStateOf(false) }
@@ -49,8 +49,8 @@ private fun PlaylistBrowser(items: List<Playlist>, sort: String, onSort: (String
             CompactChip("Tous", selected.isEmpty() && !untagged && source == null, onClick = { selected = emptySet(); untagged = false; source = null })
             CompactChip("Sans tag", untagged, onClick = { untagged = !untagged; selected = emptySet() })
         })
-        if (sources.isNotEmpty()) {
-            CompactChip(if (source == null) "Sources ${if (sourceExpanded) "▴" else "▾"}" else "${sourceLabel(source!!)} ${if (sourceExpanded) "▴" else "▾"}", source != null, tag = "source-filter-toggle", onClick = { sourceExpanded = !sourceExpanded })
+        if (showSourceFilter && sources.isNotEmpty()) {
+            CompactChip(if (source == null) "${if (navigation) "Filtrer par GPS" else "Sources"} ${if (sourceExpanded) "▴" else "▾"}" else "${sourceLabel(source!!)} ${if (sourceExpanded) "▴" else "▾"}", source != null, tag = "source-filter-toggle", onClick = { sourceExpanded = !sourceExpanded })
             if (sourceExpanded) SourceCloud(sources, source) { source = it; sourceExpanded = false }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -123,7 +123,7 @@ internal fun PlaylistAssignmentDialog(palette: DeckPalette, title: String, items
                             }
                             if (destinationUrl(currentDestination.copy(app="abrp")) == null) Text("ABRP indisponible sans lien de trajet.", style = MaterialTheme.typography.labelSmall)
                         }
-                        PlaylistBrowser(items, sort, { sort = it }, Modifier.weight(1f), navigation) { p -> PlaylistRow(p, selected = p.id == currentId, onPick = { onPick(p.id) }) }
+                        PlaylistBrowser(items, sort, { sort = it }, Modifier.weight(1f), navigation, showSourceFilter = !navigation) { p -> PlaylistRow(p, selected = p.id == currentId, onPick = { onPick(p.id) }) }
                         HorizontalDivider()
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { TextButton(onClick = { onPick("") }) { Text(if (navigation) "Emplacement vide" else "Disque vide") }; Button(onClick = onAdd) { Text("+ Créer") } }
                     }
