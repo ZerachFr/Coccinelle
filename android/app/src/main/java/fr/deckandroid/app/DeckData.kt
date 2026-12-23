@@ -13,7 +13,14 @@ data class Playlist(
     val imagePath: String = "",
     val addedAt: Long = System.currentTimeMillis(),
     val lastPlayedAt: Long = 0,
-    val plays: Int = 0
+    val plays: Int = 0,
+    val audioType: String = "youtube",
+    val localAudioPath: String = "",
+    val externalUrl: String = "",
+    val localPlayerPackage: String = "",
+    val localPlayerComponent: String = "",
+    val localAudioPaths: List<String> = emptyList(),
+    val tags: List<String> = emptyList()
 )
 
 data class MusicSlot(val index: Int, val playlistId: String = "")
@@ -25,7 +32,8 @@ data class Destination(
     val address: String = "",
     val abrpLink: String = "",
     val imagePath: String = "",
-    val addedAt: Long = System.currentTimeMillis()
+    val addedAt: Long = System.currentTimeMillis(),
+    val tags: List<String> = emptyList()
 )
 
 data class NavSlot(val index: Int, val destinationId: String = "")
@@ -39,13 +47,20 @@ object DeckData {
     private const val LAST_PAGE = "last_page"
     private const val PINNED_MUSIC = "pinned_music_widget"
     private const val PINNED_NAV = "pinned_nav_widget"
+    private const val THEME = "theme_id"
+    internal const val IMPROVEMENT_NOTES = "improvement_notes"
+    internal const val TAG_CATALOGUE = "tag_catalogue"
+    internal const val NAV_TAG_CATALOGUE = "nav_tag_catalogue"
 
     fun playlists(c: Context): List<Playlist> = readArray(c, PLAYLISTS).mapNotNull { o ->
         runCatching {
             Playlist(
                 id = o.getString("id"), name = o.optString("name"), videoId = o.optString("videoId"),
                 imagePath = o.optString("imagePath"), addedAt = o.optLong("addedAt"),
-                lastPlayedAt = o.optLong("lastPlayedAt"), plays = o.optInt("plays")
+                lastPlayedAt = o.optLong("lastPlayedAt"), plays = o.optInt("plays"),
+                audioType = o.optString("audioType", "youtube"), localAudioPath = o.optString("localAudioPath"), externalUrl = o.optString("externalUrl"), localPlayerPackage = o.optString("localPlayerPackage"), localPlayerComponent = o.optString("localPlayerComponent"),
+                localAudioPaths = o.optJSONArray("localAudioPaths")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf(String::isNotBlank) } }.orEmpty(),
+                tags = normalizeTags(o.optJSONArray("tags")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty())
             )
         }.getOrNull()
     }
@@ -60,7 +75,8 @@ object DeckData {
             Destination(
                 id = o.getString("id"), name = o.optString("name"), app = o.optString("app", "maps"),
                 address = o.optString("address"), abrpLink = o.optString("abrpLink"),
-                imagePath = o.optString("imagePath"), addedAt = o.optLong("addedAt")
+                imagePath = o.optString("imagePath"), addedAt = o.optLong("addedAt"),
+                tags = normalizeTags(o.optJSONArray("tags")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty())
             )
         }.getOrNull()
     }
@@ -70,17 +86,45 @@ object DeckData {
         return (1..8).map { n -> NavSlot(n, stored.firstOrNull { it.optInt("index") == n }?.optString("destinationId", "") ?: "") }
     }
 
-    fun savePlaylists(c: Context, items: List<Playlist>) = writeArray(c, PLAYLISTS, JSONArray().apply {
-        items.forEach { p -> put(JSONObject().put("id", p.id).put("name", p.name).put("videoId", p.videoId).put("imagePath", p.imagePath).put("addedAt", p.addedAt).put("lastPlayedAt", p.lastPlayedAt).put("plays", p.plays)) }
-    })
+    fun tagCatalogue(c: Context, navigation: Boolean = false): List<String> = mergeTags(
+        parseTagCatalogue(c.getSharedPreferences(PREFS, 0).getString(if (navigation) NAV_TAG_CATALOGUE else TAG_CATALOGUE, "[]") ?: "[]"),
+        if (navigation) destinations(c).flatMap { it.tags } else playlists(c).flatMap { it.tags },
+        if (navigation) suggestedDestinationTags else suggestedTags
+    )
+
+    /** A confirmed creation survives even when no playlist uses that tag. */
+    fun createTag(c: Context, value: String, navigation: Boolean = false): String? {
+        val clean = normalizeTags(listOf(value)).firstOrNull() ?: return null
+        val catalogue = tagCatalogue(c, navigation)
+        catalogue.firstOrNull { tagKey(it) == tagKey(clean) }?.let { return it }
+        if (clean.length > MAX_NEW_TAG_LENGTH || catalogue.size >= MAX_TAG_CATALOGUE) return null
+        c.getSharedPreferences(PREFS, 0).edit().putString(if (navigation) NAV_TAG_CATALOGUE else TAG_CATALOGUE, JSONArray(catalogue + clean).toString()).apply()
+        return clean
+    }
+
+    fun savePlaylists(c: Context, items: List<Playlist>) {
+        val catalogue = mergeTags(tagCatalogue(c), items.flatMap { it.tags })
+        c.getSharedPreferences(PREFS, 0).edit().putString(TAG_CATALOGUE, JSONArray(catalogue).toString()).apply()
+        writeArray(c, PLAYLISTS, JSONArray().apply {
+        items.forEach { p -> put(JSONObject().put("id", p.id).put("name", p.name).put("videoId", p.videoId).put("imagePath", p.imagePath).put("addedAt", p.addedAt).put("lastPlayedAt", p.lastPlayedAt).put("plays", p.plays).put("audioType", p.audioType).put("localAudioPath", p.localAudioPath).put("externalUrl", p.externalUrl).put("localPlayerPackage", p.localPlayerPackage).put("localPlayerComponent", p.localPlayerComponent).put("localAudioPaths", JSONArray(p.localAudioPaths)).put("tags", JSONArray(normalizeTags(p.tags)))) }
+        })
+    }
+
+    fun setLocalPlayerPackage(c: Context, id: String, packageName: String, component: String = "") {
+        val current = playlists(c)
+        savePlaylists(c, current.map { if (it.id == id && it.audioType in setOf("local", "local_playlist")) it.copy(localPlayerPackage = packageName, localPlayerComponent = component) else it })
+    }
 
     fun saveMusicSlots(c: Context, items: List<MusicSlot>) = writeArray(c, MUSIC_SLOTS, JSONArray().apply {
         items.forEach { put(JSONObject().put("index", it.index).put("playlistId", it.playlistId)) }
     })
 
-    fun saveDestinations(c: Context, items: List<Destination>) = writeArray(c, DESTINATIONS, JSONArray().apply {
-        items.forEach { d -> put(JSONObject().put("id", d.id).put("name", d.name).put("app", d.app).put("address", d.address).put("abrpLink", d.abrpLink).put("imagePath", d.imagePath).put("addedAt", d.addedAt)) }
-    })
+    fun saveDestinations(c: Context, items: List<Destination>) {
+        c.getSharedPreferences(PREFS, 0).edit().putString(NAV_TAG_CATALOGUE, JSONArray(mergeTags(tagCatalogue(c, true), items.flatMap { it.tags })).toString()).apply()
+        writeArray(c, DESTINATIONS, JSONArray().apply {
+        items.forEach { d -> put(JSONObject().put("id", d.id).put("name", d.name).put("app", d.app).put("address", d.address).put("abrpLink", d.abrpLink).put("imagePath", d.imagePath).put("addedAt", d.addedAt).put("tags", JSONArray(normalizeTags(d.tags)))) }
+        })
+    }
 
     fun saveNavSlots(c: Context, items: List<NavSlot>) = writeArray(c, NAV_SLOTS, JSONArray().apply {
         items.forEach { put(JSONObject().put("index", it.index).put("destinationId", it.destinationId)) }
@@ -93,6 +137,15 @@ object DeckData {
 
     fun lastPage(c: Context): String = c.getSharedPreferences(PREFS, 0).getString(LAST_PAGE, "music") ?: "music"
     fun setLastPage(c: Context, page: String) { c.getSharedPreferences(PREFS, 0).edit().putString(LAST_PAGE, page).apply() }
+
+    fun theme(c: Context): String = c.getSharedPreferences(PREFS, 0).getString(THEME, "neon_drive") ?: "neon_drive"
+    fun setTheme(c: Context, theme: String) { c.getSharedPreferences(PREFS, 0).edit().putString(THEME, theme).apply() }
+
+    fun improvementNotes(c: Context): String = c.getSharedPreferences(PREFS, 0).getString(IMPROVEMENT_NOTES, "") ?: ""
+
+    fun saveImprovementNotes(c: Context, notes: String) {
+        c.getSharedPreferences(PREFS, 0).edit().putString(IMPROVEMENT_NOTES, notes).apply()
+    }
 
     private fun readArray(c: Context, key: String): List<JSONObject> = runCatching {
         val raw = c.getSharedPreferences(PREFS, 0).getString(key, "[]") ?: "[]"

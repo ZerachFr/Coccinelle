@@ -14,17 +14,13 @@ Ce dépôt contient le projet Android natif de Deck, ainsi qu'une compilation au
 - Données locales, sans compte Claude ni serveur.
 - Bibliothèques vierges au premier démarrage : aucun lien de playlist ni aucune adresse personnelle n'est embarqué dans le code ou publié sur GitHub.
 
-## Générer l'APK sans Android Studio
+## Générer et mettre à jour l’APK sans Android Studio
 
-1. Ouvre le dépôt GitHub `zerachfr/Coccinelle`.
-2. Ajoute le dossier `android/` et le fichier `.github/workflows/build-apk.yml` à la racine du dépôt. Ne supprime pas les fichiers du site PWA.
-3. Valide les changements (`Commit changes`).
-4. Dans GitHub, ouvre l'onglet **Actions**, puis le workflow **Build Deck APK**.
-5. Attends que l'exécution soit terminée avec une coche verte.
-6. Ouvre cette exécution et télécharge l'artefact **Deck-Android-debug-apk**. Il contient `app-debug.apk`.
-7. Transfère l'APK sur le téléphone Android et ouvre-le. Android demandera peut-être d'autoriser l'installation depuis cette source.
+**Pour une installation durable sur le téléphone, ne pas utiliser les artefacts debug.** Les tests debug utilisent une clé Android éphémère créée par le runner GitHub, ce qui empêche Android de mettre à jour une précédente installation signée avec une autre clé. Voir [Mises à jour Android et signature permanente](docs/installable-apk.md) pour la configuration initiale unique.
 
-Le workflow se relance aussi automatiquement lorsqu'un fichier sous `android/` est modifié.
+Le workflow **Build Coccinelle APK** produit l’APK durable : même identifiant `fr.deckandroid.app`, numéro de version croissant à chaque nouvelle exécution (`github.run_number` de ce workflow unique), même certificat permanent contrôlé avant le dépôt de l’artefact. Après configuration, il suffit d’ouvrir Actions, de déclencher manuellement ce workflow sur la branche de travail voulue et de télécharger l’artefact `Coccinelle-installable-…`. Rien n’est publié comme GitHub Release.
+
+**Debug CI** et **Coccinelle Android UI regression tests** restent indépendants et n’ont besoin d’aucune clé de signature permanente. Ils compilent et testent uniquement la branche de travail.
 
 ## Versions de construction
 
@@ -44,4 +40,33 @@ Le workflow se relance aussi automatiquement lorsqu'un fichier sous `android/` e
 
 ## Données et images
 
-Les playlists, destinations, associations aux touches et images sont conservées dans les données privées de l'application. Les données personnelles ne sont pas incluses dans le dépôt GitHub. Désinstaller l'application peut supprimer ces données. Une fonction d'export / import sera à ajouter avant une utilisation sans sauvegarde.
+Les playlists, destinations, associations aux touches et images sont conservées dans les données privées de l'application. Les données personnelles ne sont pas incluses dans le dépôt GitHub. Désinstaller l'application peut supprimer ces données. L’export ZIP inclut les bibliothèques, les emplacements, les images, les fichiers audio locaux pris en charge, les réglages et le carnet. L’import reconnaît aussi les anciennes sauvegardes JSON v1 avec pochettes Base64, sans utiliser les chemins absolus du téléphone d’origine. Une copie de sécurité ZIP est créée avant restauration ; les notes existantes sont conservées et regroupées en cas de carnet différent. Toujours exporter une sauvegarde avant de changer de version, en particulier si Android refuse une mise à jour à cause d’une signature différente.
+
+## Carnet d’améliorations
+
+Le bouton **✎ Carnet** est accessible sur les pages Musique, Navigation et dans leurs bibliothèques. Le texte est enregistré progressivement dans le stockage privé de Coccinelle. Quand tu prépares une mise à jour, les commandes **Copier**, **Partager** (sélecteur d’app Android) ou **Exporter** (fichier UTF-8) permettent de transmettre le texte regroupé, uniquement à ton initiative. Rien n’est envoyé automatiquement et les notes restent dans le carnet après l’action.
+
+Le carnet fait partie des sauvegardes ZIP. Restaurer une sauvegarde plus ancienne sans carnet conserve les notes actuelles ; si deux carnets différents sont présents, ils sont regroupés afin de ne perdre aucune idée.
+
+## Raccourcis audio
+
+YouTube Music tente de compléter les champs vides à partir de l'en-tête de la playlist ou de l'album, et ne remplace jamais un titre ni une pochette déjà renseignés. Le bouton **Compléter titre et pochette** permet de faire l'essai avant l'enregistrement. Cette récupération sans connexion dépend des données publiques disponibles sur YouTube Music ; une playlist privée ou une réponse indisponible doit être complétée manuellement. Aucun accès au compte YouTube n'est demandé.
+
+Les widgets et l'écran Musique utilisent le même lanceur : Pocket Casts s'ouvre sur son application, Audible essaie d'ouvrir le lien facultatif dans l'application si Android le permet et les fichiers locaux utilisent le sélecteur de lecteurs Android. Coccinelle ne peut pas garantir la reprise automatique d'un média ou de la file Up Next des applications tierces.
+
+## Retours des essais sur téléphone
+
+- Dans les grands widgets, toucher le titre/bordure ouvre la page Musique ou Navigation correspondante, même si Coccinelle est déjà ouverte. Les touches chargées gardent leurs propres raccourcis ; en format compact, la touche unique reste le raccourci.
+- Le bouton « Carnet d’améliorations » est visible en haut des pages et bibliothèques, sous la barre système. La version installée apparaît à sa gauche (version d’essai suffixée `-widget2`).
+- L’ouverture audio du widget passe par Coccinelle, qui transmet un URI FileProvider avec les droits de lecture au sélecteur Android. Un fichier inaccessible affiche un message ; une application de lecture compatible est nécessaire.
+- Un appui long sur une destination affectée permet de choisir son navigateur puis de changer/libérer l’emplacement. Le navigateur est un réglage de la destination dans la bibliothèque, donc commun à tous les emplacements qui l'utilisent. ABRP nécessite un lien enregistré, Maps/Waze une adresse.
+
+## Lecteur externe, playlists locales et TuneIn
+
+Coccinelle reste une télécommande : aucune lecture interne n’est imposée. Dans la bibliothèque Musique, modifier ou créer une fiche de fichier local et toucher **Choisir le lecteur** avant de partir. Les lecteurs Android capables de recevoir le type MIME du fichier sont listés avec leur nom. La fiche conserve le package et l'activité précise ; le widget transmet ensuite directement le fichier au lecteur configuré, sans sélecteur Android ni dépendance à son callback. Le lecteur garde ses propres fonctions, dont Android Auto s'il les possède. Coccinelle ne crée pas une application audio Android Auto et ne garantit pas qu'un lecteur tiers démarre effectivement la lecture.
+
+Une fiche **Playlist locale** accepte jusqu'à 200 fichiers : ajout multiple, ordre éditable et retrait sans suppression des fichiers source. Coccinelle génère une liste M3U d'URI `content://`, transmet l'ensemble au lecteur et accorde uniquement à celui-ci les droits de lecture sur la liste et les pistes. Les lecteurs qui déclarent des types compatibles sont proposés, mais certains ne prennent pas en charge les playlists M3U à URI Android : tester à l'arrêt, avant de partir. Si un lecteur est absent/incompatible ou un fichier manque, le widget affiche un message et ne lance pas un autre lecteur par surprise. Les fiches, ordre, choix et fichiers sont inclus dans le ZIP ; la restauration prépare les gros fichiers sur disque plutôt que de charger la bibliothèque entière en RAM.
+
+Une fiche **Radio TuneIn** reçoit le lien partagé depuis la station ([aide TuneIn](https://help.tunein.com/fr/support/solutions/articles/151000172247-comment-partager-ce-que-j-%C3%A9coute-depuis-l-application-de-tunein-)). Elle ouvre le lien de station dans l'application standard ou Pro si Android la déclare compatible, sinon via le navigateur. TuneIn décide si la station démarre immédiatement : aucune API publique de lecture forcée n'est présumée.
+
+Pocket Casts : Coccinelle ouvre son application puis lui envoie sa [commande de reprise officiellement documentée](https://support.pocketcasts.com/knowledge-base/third-party-integration/) (`au.com.shiftyjelly.pocketcasts.action.PLAY`), uniquement à son package. Le [receiver Pocket Casts](https://github.com/Automattic/pocket-casts-android/blob/main/modules/services/repositories/src/main/java/au/com/shiftyjelly/pocketcasts/repositories/playback/PlayerBroadcastReceiver.kt) reprend la file en cours. Aucun bouton média global n'est envoyé. Si Android ou Pocket Casts refuse la reprise, l'application reste ouverte.

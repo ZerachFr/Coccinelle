@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.net.Uri
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,27 +44,31 @@ class NavWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = NavDeckWidget()
 }
 
-/** Eight album tiles. Tapping a populated tile starts YouTube Music via an Android activity PendingIntent. */
+/** Eight audio tiles. Tapping a populated tile opens the same shortcut as the main deck. */
 class DeckWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val palette = DeckThemes.get(DeckData.theme(context))
         val playlists = DeckData.playlists(context).associateBy { it.id }
         val slots = DeckData.musicSlots(context)
         val tiles = slots.map { slot ->
             val playlist = playlists[slot.playlistId]
             val bitmap = playlist?.imagePath?.takeIf { it.isNotBlank() }?.let(::loadWidgetThumbnail)
-            Triple(playlist?.name ?: "Ajouter", bitmap, playlist?.let { playlistUrl(it) })
+            Triple(playlist?.name ?: "Ajouter", bitmap, playlist?.let { widgetAudioIntent(context, it.id) })
         }
         val pinned = playlists[DeckData.pinnedMusicWidget(context)]
             ?: slots.firstNotNullOfOrNull { playlists[it.playlistId] }
-        val compactTile = pinned?.let { Triple(it.name, it.imagePath.takeIf { path -> path.isNotBlank() }?.let(::loadWidgetThumbnail), playlistUrl(it)) }
+        val compactTile = pinned?.let { Triple(it.name, it.imagePath.takeIf { path -> path.isNotBlank() }?.let(::loadWidgetThumbnail), widgetAudioIntent(context, it.id)) }
             ?: Triple("Choisir une playlist", null, null)
         provideContent {
             AdaptiveWidgetGrid(
                 title = "COCCINELLE / MUSIQUE",
+                mode = "music",
                 tiles = tiles,
                 compactTile = compactTile,
-                background = Color(0xFF35404A),
+                background = palette.musicTile,
+                pageBackground = palette.backgroundTop,
+                accent = palette.accent,
                 context = context
             )
         }
@@ -76,23 +79,27 @@ class DeckWidget : GlanceAppWidget() {
 class NavDeckWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val palette = DeckThemes.get(DeckData.theme(context))
         val destinations = DeckData.destinations(context).associateBy { it.id }
         val slots = DeckData.navSlots(context)
         val tiles = slots.map { slot ->
             val destination = destinations[slot.destinationId]
             val bitmap = destination?.imagePath?.takeIf { it.isNotBlank() }?.let(::loadWidgetThumbnail)
-            Triple(destination?.name ?: "Ajouter", bitmap, destination?.let { destinationUrl(it) })
+            Triple(destination?.name ?: "Ajouter", bitmap, destination?.let { destinationUrl(it)?.let(::externalWebIntent) })
         }
         val pinned = destinations[DeckData.pinnedNavWidget(context)]
             ?: slots.firstNotNullOfOrNull { destinations[it.destinationId] }
-        val compactTile = pinned?.let { Triple(it.name, it.imagePath.takeIf { path -> path.isNotBlank() }?.let(::loadWidgetThumbnail), destinationUrl(it)) }
+        val compactTile = pinned?.let { Triple(it.name, it.imagePath.takeIf { path -> path.isNotBlank() }?.let(::loadWidgetThumbnail), destinationUrl(it)?.let(::externalWebIntent)) }
             ?: Triple("Choisir une destination", null, null)
         provideContent {
             AdaptiveWidgetGrid(
                 title = "COCCINELLE / NAVIGATION",
+                mode = "nav",
                 tiles = tiles,
                 compactTile = compactTile,
-                background = Color(0xFF51404A),
+                background = palette.navigationTile,
+                pageBackground = palette.backgroundTop,
+                accent = palette.accentSecondary,
                 context = context
             )
         }
@@ -102,9 +109,12 @@ class NavDeckWidget : GlanceAppWidget() {
 @androidx.compose.runtime.Composable
 private fun AdaptiveWidgetGrid(
     title: String,
-    tiles: List<Triple<String, Bitmap?, String?>>,
-    compactTile: Triple<String, Bitmap?, String?>,
+    mode: String,
+    tiles: List<Triple<String, Bitmap?, Intent?>>,
+    compactTile: Triple<String, Bitmap?, Intent?>,
     background: Color,
+    pageBackground: Color,
+    accent: Color,
     context: Context
 ) {
     val available = LocalSize.current
@@ -118,8 +128,8 @@ private fun AdaptiveWidgetGrid(
             compact = true,
             bitmap = bitmap,
             background = background,
-            action = target?.let { externalAction(it) }
-                ?: actionStartActivity(Intent(context, MainActivity::class.java))
+            action = target?.let { actionStartActivity(it) }
+                ?: actionStartActivity(deckPageIntent(context, mode))
         )
     } else {
         // Do not calculate tile dimensions from LocalSize: with SizeMode.Exact
@@ -143,14 +153,16 @@ private fun AdaptiveWidgetGrid(
 
         Column(
             GlanceModifier.fillMaxSize()
-                .background(ColorProvider(Color(0xFF17191F)))
+                .background(ColorProvider(pageBackground))
+                .clickable(actionStartActivity(deckPageIntent(context, mode)))
                 .padding(6.dp)
         ) {
             if (showTitle) {
                 Text(
                     title,
+                    modifier = GlanceModifier.fillMaxWidth().clickable(actionStartActivity(deckPageIntent(context, mode))),
                     style = TextStyle(
-                        color = ColorProvider(Color(0xFFFF9A83)),
+                        color = ColorProvider(accent),
                         fontSize = 12.sp
                     )
                 )
@@ -167,8 +179,8 @@ private fun AdaptiveWidgetGrid(
                             compact = false,
                             bitmap = bitmap,
                             background = background,
-                            action = target?.let { externalAction(it) }
-                                ?: actionStartActivity(Intent(context, MainActivity::class.java))
+                            action = target?.let { actionStartActivity(it) }
+                                ?: actionStartActivity(deckPageIntent(context, mode))
                         )
                     }
                     repeat(columns - rowTiles.size) {
@@ -197,21 +209,13 @@ private fun WidgetTile(modifier: GlanceModifier, label: String, compact: Boolean
             )
         } else {
             Box(GlanceModifier.fillMaxSize().background(ColorProvider(background)), contentAlignment = Alignment.Center) {
-                Text("✦", style = TextStyle(color = ColorProvider(Color(0xFFFFC5B5))))
+                Text("✦", style = TextStyle(color = ColorProvider(background.copy(alpha = .92f))))
             }
         }
         Box(GlanceModifier.fillMaxWidth().background(ColorProvider(Color(0xCC111318))).padding(horizontal = if (compact) 2.dp else 3.dp, vertical = if (compact) 1.dp else 3.dp)) {
             Text(label, maxLines = if (compact) 1 else 2, style = TextStyle(color = ColorProvider(Color.White), fontSize = if (compact) 10.sp else 11.sp, textAlign = androidx.glance.text.TextAlign.Center))
         }
     }
-}
-
-private fun externalAction(raw: String): androidx.glance.action.Action {
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(raw)).apply {
-        addCategory(Intent.CATEGORY_BROWSABLE)
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    return actionStartActivity(intent)
 }
 
 /** Read small square thumbnails to keep the RemoteViews payload safely below Android's bitmap limit. */
