@@ -32,7 +32,7 @@ jobs:
         with:
           gradle-version: '8.13'
       - name: Compile instrumented tests before starting emulator
-        run: gradle --no-daemon :app:assembleDebugAndroidTest
+        run: gradle --no-daemon --max-workers=2 -Dorg.gradle.parallel=false -Dorg.gradle.jvmargs=-Xmx1536m -Pkotlin.compiler.execution.strategy=in-process :app:assembleDebugAndroidTest
       - name: Enable hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -67,12 +67,14 @@ jobs:
             cat /tmp/coccinelle-emulator.log
             exit 1
           fi
+          adb shell wm size 720x1280
+          adb shell wm density 280
           adb shell input keyevent 82
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
       - name: Run instrumented tests on Android
-        run: gradle --no-daemon :app:connectedDebugAndroidTest
+        run: gradle --no-daemon --max-workers=2 -Dorg.gradle.parallel=false -Dorg.gradle.jvmargs=-Xmx1536m -Pkotlin.compiler.execution.strategy=in-process :app:connectedDebugAndroidTest
       - name: Collect compact deck screenshots (synthetic emulator only)
         if: always()
         run: |
