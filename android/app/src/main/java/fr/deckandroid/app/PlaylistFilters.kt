@@ -11,7 +11,7 @@ internal fun filterPlaylists(items: List<Playlist>, query: String, selected: Set
     val terms = tagKey(query).split(Regex("\\s+")).filter(String::isNotBlank)
     val filtered = items.filter { p ->
         val keys = p.tags.map(::tagKey).toSet()
-        val haystack = tagKey(p.name + " " + p.tags.joinToString(" "))
+        val haystack = tagKey(p.name + " " + p.tags.joinToString(" ") + if (p.audioType.startsWith("gps:")) " " + p.externalUrl else "")
         (!untagged || keys.isEmpty()) && keys.containsAll(selected) && terms.all { haystack.contains(it) }
     }
     return when (sort) {
@@ -22,7 +22,7 @@ internal fun filterPlaylists(items: List<Playlist>, query: String, selected: Set
     }
 }
 internal fun sourceLabel(type: String) = when(type) {
-    "youtube" -> "YouTube Music"; "pocketcasts" -> "Pocket Casts"; "audible" -> "Audible";
+    "gps:maps" -> "Google Maps"; "gps:waze" -> "Waze"; "gps:abrp" -> "ABRP"; "youtube" -> "YouTube Music"; "pocketcasts" -> "Pocket Casts"; "audible" -> "Audible";
     "local" -> "Audio local"; "local_playlist" -> "Playlist locale"; "tunein" -> "TuneIn"; else -> type
 }
 
@@ -32,3 +32,6 @@ internal const val MAX_NEW_TAG_LENGTH = 32
 internal val suggestedTags = listOf("Rock", "Metal", "Pop", "Électro", "B.O.", "Calme", "Route", "Jazz")
 internal fun mergeTags(vararg lists: List<String>): List<String> = normalizeTags(lists.flatMap { it })
 internal fun parseTagCatalogue(raw: String): List<String> = runCatching { org.json.JSONArray(raw).let { a -> (0 until a.length()).map { a.optString(it) } } }.getOrDefault(emptyList())
+
+internal val suggestedDestinationTags = listOf("Maison", "Travail", "Famille", "Amis", "Loisirs", "Courses", "Vacances", "Santé")
+internal fun Destination.asBrowserItem() = Playlist(id=id, name=name, imagePath=imagePath, addedAt=addedAt, audioType="gps:$app", externalUrl=address, tags=tags)

@@ -1,6 +1,8 @@
 package fr.deckandroid.app
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
@@ -24,8 +26,8 @@ class NavigationSlotsTest {
         val originalDestinations = DeckData.destinations(context)
         val originalSlots = DeckData.navSlots(context)
         val originalPage = DeckData.lastPage(context)
-        val first = Destination(id = "test-destination-a", name = "Adresse Alpha", address = "Adresse de test A", imagePath = "test-cover")
-        val second = Destination(id = "test-destination-b", name = "Adresse Beta", address = "Adresse de test B")
+        val first = Destination(id = "test-destination-a", name = "Adresse Alpha", address = "Adresse de test A", imagePath = "test-cover", tags = listOf("Maison"))
+        val second = Destination(id = "test-destination-b", name = "Adresse Beta", address = "Adresse de test B", tags = listOf("Évasion"))
         val library = listOf(first, second)
         try {
             DeckData.saveDestinations(context, library)
@@ -51,7 +53,9 @@ class NavigationSlotsTest {
 
                 compose.onNodeWithTag("nav-slot-1").performTouchInput { longClick() }
                 compose.onNodeWithText("Charger la destination 1").assertIsDisplayed()
-                compose.onNodeWithText("Adresse Beta", substring = true).performClick()
+                compose.onNodeWithTag("destination-search").performTextInput("evasion test B")
+                compose.onNodeWithTag("destination-row-test-destination-a").assertDoesNotExist()
+                compose.onNodeWithTag("destination-row-test-destination-b").performClick()
                 compose.waitForIdle()
                 assertEquals(library, DeckData.destinations(context))
                 assertEquals(second.id, DeckData.navSlots(context).first { it.index == 1 }.destinationId)

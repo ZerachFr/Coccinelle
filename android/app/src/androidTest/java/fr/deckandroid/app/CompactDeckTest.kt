@@ -1,6 +1,13 @@
 package fr.deckandroid.app
 
 import android.os.ParcelFileDescriptor
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import java.io.File
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -33,11 +40,26 @@ class CompactDeckTest {
                 assertTrue("Touch area must be at least 48 dp", (tile.bottom-tile.top).value >= 48f && (tile.right-tile.left).value >= 48f)
             }
         }
+        val covers = mutableListOf<File>()
+        fun syntheticCover(i: Int): String {
+            val bmp = Bitmap.createBitmap(480, 480, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+            val hue = i * 45f
+            paint.shader = LinearGradient(0f,0f,480f,480f,Color.HSVToColor(floatArrayOf(hue,.78f,.98f)),Color.HSVToColor(floatArrayOf((hue+130f)%360,.9f,.38f)),Shader.TileMode.CLAMP)
+            canvas.drawRect(0f,0f,480f,480f,paint)
+            paint.shader = null; paint.color = Color.argb(190,245,210,120)
+            canvas.drawCircle(315f,128f,85f,paint); paint.color = Color.argb(160,20,45,95)
+            canvas.drawRect(30f,260f,450f,390f,paint)
+            val file = File.createTempFile("glass-test-", ".png", File(context.filesDir,"covers").apply { mkdirs() })
+            file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG,100,it) }; bmp.recycle(); covers.add(file)
+            return file.absolutePath
+        }
         try {
             val names = listOf("Route Rock", "Électro", "B.O.", "Jazz", "Calme", "Pocket Casts", "Radio", "Local")
-            val items = names.mapIndexed { i,name -> Playlist("compact-$i",name) }
+            val items = names.mapIndexed { i,name -> Playlist("compact-$i",name,imagePath=syntheticCover(i)) }
             DeckData.savePlaylists(context,items); DeckData.saveMusicSlots(context,(1..8).map { MusicSlot(it,items[it-1].id) })
-            val places = (1..8).map { Destination(id="compact-nav-$it",name="Destination $it",address="Adresse test $it") }
+            val places = (1..8).map { Destination(id="compact-nav-$it",name="Destination $it",address="Adresse test $it",imagePath=covers[it-1].absolutePath) }
             DeckData.saveDestinations(context,places); DeckData.saveNavSlots(context,(1..8).map { NavSlot(it,places[it-1].id) })
             DeckData.setLastPage(context,"music")
             ActivityScenario.launch(MainActivity::class.java).use {
@@ -50,6 +72,6 @@ class CompactDeckTest {
                 compose.onNodeWithText("Carnet d’améliorations").performClick()
                 compose.onNodeWithTag("improvement-notebook-text").assertIsDisplayed()
             }
-        } finally { BackupManager.restore(context, ByteArrayInputStream(original)) }
+        } finally { BackupManager.restore(context, ByteArrayInputStream(original)); covers.forEach { it.delete() } }
     }
 }

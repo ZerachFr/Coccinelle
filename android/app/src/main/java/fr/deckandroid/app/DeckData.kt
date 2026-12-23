@@ -32,7 +32,8 @@ data class Destination(
     val address: String = "",
     val abrpLink: String = "",
     val imagePath: String = "",
-    val addedAt: Long = System.currentTimeMillis()
+    val addedAt: Long = System.currentTimeMillis(),
+    val tags: List<String> = emptyList()
 )
 
 data class NavSlot(val index: Int, val destinationId: String = "")
@@ -49,6 +50,7 @@ object DeckData {
     private const val THEME = "theme_id"
     internal const val IMPROVEMENT_NOTES = "improvement_notes"
     internal const val TAG_CATALOGUE = "tag_catalogue"
+    internal const val NAV_TAG_CATALOGUE = "nav_tag_catalogue"
 
     fun playlists(c: Context): List<Playlist> = readArray(c, PLAYLISTS).mapNotNull { o ->
         runCatching {
@@ -73,7 +75,8 @@ object DeckData {
             Destination(
                 id = o.getString("id"), name = o.optString("name"), app = o.optString("app", "maps"),
                 address = o.optString("address"), abrpLink = o.optString("abrpLink"),
-                imagePath = o.optString("imagePath"), addedAt = o.optLong("addedAt")
+                imagePath = o.optString("imagePath"), addedAt = o.optLong("addedAt"),
+                tags = normalizeTags(o.optJSONArray("tags")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty())
             )
         }.getOrNull()
     }
@@ -83,18 +86,19 @@ object DeckData {
         return (1..8).map { n -> NavSlot(n, stored.firstOrNull { it.optInt("index") == n }?.optString("destinationId", "") ?: "") }
     }
 
-    fun tagCatalogue(c: Context): List<String> = mergeTags(
-        parseTagCatalogue(c.getSharedPreferences(PREFS, 0).getString(TAG_CATALOGUE, "[]") ?: "[]"),
-        playlists(c).flatMap { it.tags }, suggestedTags
+    fun tagCatalogue(c: Context, navigation: Boolean = false): List<String> = mergeTags(
+        parseTagCatalogue(c.getSharedPreferences(PREFS, 0).getString(if (navigation) NAV_TAG_CATALOGUE else TAG_CATALOGUE, "[]") ?: "[]"),
+        if (navigation) destinations(c).flatMap { it.tags } else playlists(c).flatMap { it.tags },
+        if (navigation) suggestedDestinationTags else suggestedTags
     )
 
     /** A confirmed creation survives even when no playlist uses that tag. */
-    fun createTag(c: Context, value: String): String? {
+    fun createTag(c: Context, value: String, navigation: Boolean = false): String? {
         val clean = normalizeTags(listOf(value)).firstOrNull() ?: return null
-        val catalogue = tagCatalogue(c)
+        val catalogue = tagCatalogue(c, navigation)
         catalogue.firstOrNull { tagKey(it) == tagKey(clean) }?.let { return it }
         if (clean.length > MAX_NEW_TAG_LENGTH || catalogue.size >= MAX_TAG_CATALOGUE) return null
-        c.getSharedPreferences(PREFS, 0).edit().putString(TAG_CATALOGUE, JSONArray(catalogue + clean).toString()).apply()
+        c.getSharedPreferences(PREFS, 0).edit().putString(if (navigation) NAV_TAG_CATALOGUE else TAG_CATALOGUE, JSONArray(catalogue + clean).toString()).apply()
         return clean
     }
 
@@ -115,9 +119,12 @@ object DeckData {
         items.forEach { put(JSONObject().put("index", it.index).put("playlistId", it.playlistId)) }
     })
 
-    fun saveDestinations(c: Context, items: List<Destination>) = writeArray(c, DESTINATIONS, JSONArray().apply {
-        items.forEach { d -> put(JSONObject().put("id", d.id).put("name", d.name).put("app", d.app).put("address", d.address).put("abrpLink", d.abrpLink).put("imagePath", d.imagePath).put("addedAt", d.addedAt)) }
-    })
+    fun saveDestinations(c: Context, items: List<Destination>) {
+        c.getSharedPreferences(PREFS, 0).edit().putString(NAV_TAG_CATALOGUE, JSONArray(mergeTags(tagCatalogue(c, true), items.flatMap { it.tags })).toString()).apply()
+        writeArray(c, DESTINATIONS, JSONArray().apply {
+        items.forEach { d -> put(JSONObject().put("id", d.id).put("name", d.name).put("app", d.app).put("address", d.address).put("abrpLink", d.abrpLink).put("imagePath", d.imagePath).put("addedAt", d.addedAt).put("tags", JSONArray(normalizeTags(d.tags)))) }
+        })
+    }
 
     fun saveNavSlots(c: Context, items: List<NavSlot>) = writeArray(c, NAV_SLOTS, JSONArray().apply {
         items.forEach { put(JSONObject().put("index", it.index).put("destinationId", it.destinationId)) }

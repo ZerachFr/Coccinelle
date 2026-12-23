@@ -27,16 +27,16 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
 @Composable
-private fun PlaylistBrowser(items: List<Playlist>, sort: String, onSort: (String) -> Unit, modifier: Modifier = Modifier, row: @Composable (Playlist) -> Unit) {
+private fun PlaylistBrowser(items: List<Playlist>, sort: String, onSort: (String) -> Unit, modifier: Modifier = Modifier, navigation: Boolean = false, row: @Composable (Playlist) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var untagged by rememberSaveable { mutableStateOf(false) }
     val tags = remember(items) { items.flatMap { it.tags }.distinctBy(::tagKey).sortedBy(::tagKey) }
     val filtered = remember(items, query, selected, untagged, sort) { filterPlaylists(items, query, selected, untagged, sort) }
-    val labels = mapOf("recent" to "Dernière écoute", "plays" to "Plus écoutées", "az" to "A → Z", "added" to "Ajout récent")
+    val labels = if (navigation) mapOf("az" to "A → Z", "added" to "Ajout récent") else mapOf("recent" to "Dernière écoute", "plays" to "Plus écoutées", "az" to "A → Z", "added" to "Ajout récent")
     var sorting by remember { mutableStateOf(false) }
     Column(modifier.fillMaxWidth()) {
-        OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth().testTag("playlist-search"), singleLine = true, placeholder = { Text("Rechercher titre ou tag") }, trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("×") } })
+        OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth().testTag(if (navigation) "destination-search" else "playlist-search"), singleLine = true, placeholder = { Text(if (navigation) "Rechercher nom, adresse ou tag" else "Rechercher titre ou tag") }, trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("×") } })
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
             item { FilterChip(selected = selected.isEmpty() && !untagged, onClick = { selected = emptySet(); untagged = false }, label = { Text("Tous") }) }
             item { FilterChip(selected = untagged, onClick = { untagged = !untagged; selected = emptySet() }, label = { Text("Sans tag") }) }
@@ -45,7 +45,7 @@ private fun PlaylistBrowser(items: List<Playlist>, sort: String, onSort: (String
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("${filtered.size} / ${items.size}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
             if (selected.isNotEmpty() || untagged) TextButton(onClick = { selected = emptySet(); untagged = false; query = "" }) { Text("Effacer", maxLines = 1) }
-            Box { TextButton(onClick = { sorting = true }) { Text(labels[sort] ?: labels.getValue("recent"), maxLines = 1) }; DropdownMenu(expanded = sorting, onDismissRequest = { sorting = false }) { labels.forEach { (key, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { onSort(key); sorting = false }) } } }
+            Box { TextButton(onClick = { sorting = true }) { Text(labels[sort] ?: labels.values.first(), maxLines = 1) }; DropdownMenu(expanded = sorting, onDismissRequest = { sorting = false }) { labels.forEach { (key, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { onSort(key); sorting = false }) } } }
         }
         if (filtered.isEmpty()) Text("Aucun résultat", modifier = Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) { items(filtered, key = { it.id }) { row(it) } }
@@ -55,13 +55,16 @@ private fun PlaylistBrowser(items: List<Playlist>, sort: String, onSort: (String
 @Composable
 private fun PlaylistRow(item: Playlist, selected: Boolean = false, onPick: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
     val palette = LocalDeckPalette.current
+    val nav = item.audioType.startsWith("gps:")
+    val tile = if (nav) palette.navigationTile else palette.musicTile
     val bitmap = remember(item.imagePath) { runCatching { BitmapFactory.Options().apply { inSampleSize = 4 }.let { BitmapFactory.decodeFile(item.imagePath, it)?.asImageBitmap() } }.getOrNull() }
-    Surface(color = if (selected) palette.musicTile else palette.panelRaised, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().then(if (onPick != null) Modifier.clickable(onClick = onPick) else Modifier).testTag("playlist-row-${item.id}")) {
+    Surface(color = if (selected) tile else palette.panelRaised, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().then(if (onPick != null) Modifier.clickable(onClick = onPick) else Modifier).testTag(if (nav) "destination-row-${item.id}" else "playlist-row-${item.id}")) {
         Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)).background(palette.musicTile), contentAlignment = Alignment.Center) { if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Text("♫", color = palette.text) }
+            Box(Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)).background(tile), contentAlignment = Alignment.Center) { if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Text(if (nav) "📍" else "♫", color = palette.text) }
             Column(Modifier.weight(1f)) {
                 Text(item.name, color = palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
                 Text(sourceLabel(item.audioType), color = palette.accent, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (nav && item.externalUrl.isNotBlank()) Text(item.externalUrl, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
                 if (item.tags.isNotEmpty()) Text(item.tags.joinToString(" · "), color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
             }
             if (selected) Text("✓", color = palette.accent, fontWeight = FontWeight.Bold)
@@ -71,15 +74,15 @@ private fun PlaylistRow(item: Playlist, selected: Boolean = false, onPick: (() -
 }
 
 @Composable
-internal fun MusicLibraryScreen(items: List<Playlist>, sort: String, onSort: (String) -> Unit, onBack: () -> Unit, onAdd: () -> Unit, onEdit: (Playlist) -> Unit, onAssign: (Playlist) -> Unit, onPin: (Playlist) -> Unit) {
+internal fun MusicLibraryScreen(items: List<Playlist>, sort: String, onSort: (String) -> Unit, onBack: () -> Unit, onAdd: () -> Unit, onEdit: (Playlist) -> Unit, onAssign: (Playlist) -> Unit, onPin: (Playlist) -> Unit, navigation: Boolean = false) {
     val palette = LocalDeckPalette.current
     Column(Modifier.fillMaxSize().background(palette.backgroundTop).padding(horizontal = 12.dp, vertical = 6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("‹ Retour", maxLines = 1) }
-            Text("Bibliothèque musicale", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (navigation) "Bibliothèque GPS" else "Bibliothèque musicale", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Button(onClick = onAdd, contentPadding = PaddingValues(horizontal = 10.dp), modifier = Modifier.widthIn(min = 88.dp)) { Text("+ Ajouter", maxLines = 1, softWrap = false) }
         }
-        PlaylistBrowser(items, sort, onSort, Modifier.weight(1f)) { item ->
+        PlaylistBrowser(items, sort, onSort, Modifier.weight(1f), navigation) { item ->
             PlaylistRow(item) {
                 var menu by remember { mutableStateOf(false) }
                 TextButton(onClick = { onAssign(item) }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text("Placer", maxLines = 1) }
@@ -90,17 +93,28 @@ internal fun MusicLibraryScreen(items: List<Playlist>, sort: String, onSort: (St
 }
 
 @Composable
-internal fun PlaylistAssignmentDialog(palette: DeckPalette, title: String, items: List<Playlist>, currentId: String, onPick: (String) -> Unit, onAdd: () -> Unit, onDismiss: () -> Unit) {
-    var sort by rememberSaveable { mutableStateOf("recent") }
+internal fun PlaylistAssignmentDialog(palette: DeckPalette, title: String, items: List<Playlist>, currentId: String, onPick: (String) -> Unit, onAdd: () -> Unit, onDismiss: () -> Unit, navigation: Boolean = false, currentDestination: Destination? = null, onChangeNavigationApp: ((Destination, String) -> Unit)? = null) {
+    var sort by rememberSaveable { mutableStateOf(if (navigation) "az" else "recent") }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         MaterialTheme(colorScheme = darkColorScheme(primary = palette.accent, onPrimary = palette.backgroundTop, surface = palette.panel, onSurface = palette.text, surfaceVariant = palette.panelRaised, onSurfaceVariant = palette.muted, background = palette.backgroundTop, outline = palette.border)) {
             CompositionLocalProvider(LocalDeckPalette provides palette) {
                 Surface(shape = RoundedCornerShape(20.dp), color = palette.panel, modifier = Modifier.fillMaxWidth(.94f).fillMaxHeight(.85f)) {
                     Column(Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) { Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1); TextButton(onClick = onDismiss) { Text("Fermer") } }
-                        PlaylistBrowser(items, sort, { sort = it }, Modifier.weight(1f)) { p -> PlaylistRow(p, selected = p.id == currentId, onPick = { onPick(p.id) }) }
+                        if (currentDestination != null && onChangeNavigationApp != null) {
+                            Text("Guidage : ${currentDestination.name}", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Appli utilisée partout pour cette destination", style = MaterialTheme.typography.bodySmall)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf("maps" to "Maps", "waze" to "Waze", "abrp" to "ABRP").forEach { (key,label) ->
+                                    val enabled = destinationUrl(currentDestination.copy(app = key)) != null
+                                    FilterChip(selected = currentDestination.app == key, enabled = enabled, onClick = { onChangeNavigationApp(currentDestination,key) }, label = { Text(label, maxLines = 1) }, modifier = Modifier.weight(1f).testTag("nav-app-$key"))
+                                }
+                            }
+                            if (destinationUrl(currentDestination.copy(app="abrp")) == null) Text("ABRP indisponible sans lien de trajet.", style = MaterialTheme.typography.labelSmall)
+                        }
+                        PlaylistBrowser(items, sort, { sort = it }, Modifier.weight(1f), navigation) { p -> PlaylistRow(p, selected = p.id == currentId, onPick = { onPick(p.id) }) }
                         HorizontalDivider()
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { TextButton(onClick = { onPick("") }) { Text("Disque vide") }; Button(onClick = onAdd) { Text("+ Créer") } }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { TextButton(onClick = { onPick("") }) { Text(if (navigation) "Emplacement vide" else "Disque vide") }; Button(onClick = onAdd) { Text("+ Créer") } }
                     }
                 }
             }
@@ -110,9 +124,9 @@ internal fun PlaylistAssignmentDialog(palette: DeckPalette, title: String, items
 
 
 @Composable
-internal fun PlaylistTagEditor(selected: List<String>, onChange: (List<String>) -> Unit) {
+internal fun PlaylistTagEditor(selected: List<String>, onChange: (List<String>) -> Unit, navigation: Boolean = false) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var catalogue by remember { mutableStateOf(DeckData.tagCatalogue(context)) }
+    var catalogue by remember { mutableStateOf(DeckData.tagCatalogue(context, navigation)) }
     var creating by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
@@ -141,10 +155,10 @@ internal fun PlaylistTagEditor(selected: List<String>, onChange: (List<String>) 
         if (clean == null) error = "Saisis un nom."
         else if (clean.length > MAX_NEW_TAG_LENGTH) error = "32 caractères maximum."
         else {
-            val tag = DeckData.createTag(context, clean)
+            val tag = DeckData.createTag(context, clean, navigation)
             if (tag == null) error = "Catalogue complet. Choisis un tag existant."
             else {
-                catalogue = DeckData.tagCatalogue(context)
+                catalogue = DeckData.tagCatalogue(context, navigation)
                 if (selected.size < MAX_TAGS_PER_PLAYLIST && tagKey(tag) !in keys) onChange(selected + tag)
                 creating = false
             }

@@ -28,6 +28,7 @@ object BackupManager {
         val settings = JSONObject()
         prefs.all.forEach { (key, value) -> settings.put(key, value) }
         settings.put(DeckData.TAG_CATALOGUE, JSONArray(DeckData.tagCatalogue(context)).toString())
+        settings.put(DeckData.NAV_TAG_CATALOGUE, JSONArray(DeckData.tagCatalogue(context, true)).toString())
 
         val imageMap = JSONObject()
         val imageFiles = linkedMapOf<String, File>()
@@ -215,6 +216,18 @@ object BackupManager {
         }
         val importedTags = imported?.let { a -> (0 until a.length()).flatMap { i -> a.optJSONObject(i)?.optJSONArray("tags")?.let { t -> (0 until t.length()).map { t.optString(it) } }.orEmpty() } }.orEmpty()
         settings.put(DeckData.TAG_CATALOGUE, JSONArray(mergeTags(DeckData.tagCatalogue(context), parseTagCatalogue(settings.optString(DeckData.TAG_CATALOGUE, "[]")), importedTags)).toString())
+        val previousNavTags = DeckData.destinations(context).associate { it.id to it.tags }
+        val nav = runCatching { JSONArray(settings.optString("destination_library", "[]")) }.getOrNull()
+        val navTags = mutableListOf<String>()
+        if (nav != null) {
+            for (i in 0 until nav.length()) {
+                val entry = nav.optJSONObject(i) ?: continue
+                if (!entry.has("tags")) entry.put("tags", JSONArray(previousNavTags[entry.optString("id")].orEmpty()))
+                entry.optJSONArray("tags")?.let { a -> for (j in 0 until a.length()) navTags.add(a.optString(j)) }
+            }
+            settings.put("destination_library", nav.toString())
+        }
+        settings.put(DeckData.NAV_TAG_CATALOGUE, JSONArray(mergeTags(DeckData.tagCatalogue(context, true), parseTagCatalogue(settings.optString(DeckData.NAV_TAG_CATALOGUE, "[]")), navTags)).toString())
         // Restoring an older archive must never discard the active improvement notebook.
         // Keep both texts when they genuinely differ; repeated restores of the same text are idempotent.
         val currentNotes = DeckData.improvementNotes(context)

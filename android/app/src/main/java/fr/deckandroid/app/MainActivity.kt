@@ -341,9 +341,9 @@ fun DeckApp(widgetRequest: Pair<String, Long>? = null, resumeSignal: Long = 0L) 
         )
     }
     assignNavSlot?.takeIf { it > 0 }?.let { slot ->
-        AssignmentDialog(
-            title = "Charger la destination $slot", emptyLabel = "Emplacement vide",
-            entries = destinations.map { it.id to it.name }, currentId = navSlots.first { it.index == slot }.destinationId,
+        PlaylistAssignmentDialog(
+            palette = palette, title = "Charger la destination $slot", navigation = true,
+            items = destinations.map { it.asBrowserItem() }, currentId = navSlots.first { it.index == slot }.destinationId,
             currentDestination = destinations.firstOrNull { it.id == navSlots.first { s -> s.index == slot }.destinationId },
             onChangeNavigationApp = { destination, app ->
                 DeckData.saveDestinations(context, destinations.map { if (it.id == destination.id) it.copy(app = app) else it })
@@ -471,12 +471,7 @@ private fun DeckTile(number: Int, title: String, imagePath: String, accent: Colo
             .combinedClickable(onClick = onTap, onLongClick = onLong)
     ) {
         if (bitmap != null) Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        // Fine crystal-like sheen: a soft diagonal reflection that leaves the cover readable.
-        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(
-            Color.White.copy(alpha = .24f), Color.White.copy(alpha = .08f),
-            Color.Transparent, Color.Transparent
-        ))))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .04f), Color.Black.copy(alpha = .72f)))))
+        Box(Modifier.fillMaxSize().glassTileOverlay())
         Text(number.toString().padStart(2, '0'), color = palette.text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.TopStart).padding(10.dp).background(palette.panel.copy(alpha = .82f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 5.dp))
         Text(title, color = palette.text, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 2, modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 12.dp, vertical = 13.dp))
         if (title.startsWith("Ajouter")) Text("+", color = palette.accent.copy(alpha = .95f), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.align(Alignment.Center))
@@ -484,89 +479,11 @@ private fun DeckTile(number: Int, title: String, imagePath: String, accent: Colo
 }
 
 @Composable
-private fun DestinationLibraryScreen(
-    items: List<Destination>, onBack: () -> Unit, onAdd: () -> Unit,
-    onEdit: (Destination) -> Unit, onAssign: (Destination) -> Unit, onPin: (Destination) -> Unit
-) {
-    val palette = LocalDeckPalette.current
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(palette.backgroundTop, palette.backgroundBottom))).padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("‹ Retour") }
-            Text("Bibliothèque GPS", color = palette.text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
-            Button(onClick = onAdd) { Text("+ Ajouter") }
-        }
-        Text("Les destinations restent ici même quand tu les retires des huit touches.", color = palette.muted, style = MaterialTheme.typography.bodySmall)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) {
-            items(items.sortedBy { it.name.lowercase() }, key = { it.id }) { item ->
-                val subtitle = listOf(item.address.takeIf { it.isNotBlank() }, item.abrpLink.takeIf { it.isNotBlank() }?.let { "Lien ABRP enregistré" }).filterNotNull().joinToString(" · ")
-                LibraryCard(title = item.name, subtitle = subtitle.ifBlank { item.app.uppercase() }, imagePath = item.imagePath,
-                    onEdit = { onEdit(item) }, onAssign = { onAssign(item) }, onPin = { onPin(item) })
-            }
-        }
-    }
-}
-
-@Composable
-private fun LibraryCard(title: String, subtitle: String, imagePath: String, onEdit: () -> Unit, onAssign: () -> Unit, onPin: () -> Unit) {
-    val palette = LocalDeckPalette.current
-    val bitmap = remember(imagePath) { if (imagePath.isNotBlank()) runCatching { BitmapFactory.decodeFile(imagePath)?.asImageBitmap() }.getOrNull() else null }
-    Card(colors = CardDefaults.cardColors(containerColor = palette.panelRaised), modifier = Modifier.fillMaxWidth().border(1.dp, palette.border.copy(alpha = .75f), RoundedCornerShape(12.dp))) {
-        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.size(62.dp).clip(RoundedCornerShape(12.dp)).background(palette.panel)) {
-                if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            }
-            Column(Modifier.weight(1f)) {
-                Text(title, color = palette.text, fontWeight = FontWeight.Bold)
-                if (subtitle.isNotBlank()) Text(subtitle, color = palette.muted, maxLines = 2, style = MaterialTheme.typography.bodySmall)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                TextButton(onClick = onAssign) { Text("Placer") }
-                TextButton(onClick = onPin) { Text("Épingler 1×1") }
-                TextButton(onClick = onEdit) { Text("Modifier") }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AssignmentDialog(
-    title: String, emptyLabel: String, entries: List<Pair<String, String>>, currentId: String,
-    onPick: (String) -> Unit, onAdd: () -> Unit, onDismiss: () -> Unit,
-    currentDestination: Destination? = null, onChangeNavigationApp: ((Destination, String) -> Unit)? = null
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                if (currentDestination != null && onChangeNavigationApp != null) {
-                    item {
-                        Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
-                            Text("Application de guidage", fontWeight = FontWeight.Bold)
-                            Text("Ce choix s’applique à cette destination dans tous ses emplacements.", style = MaterialTheme.typography.bodySmall)
-                            listOf("maps" to "Google Maps", "waze" to "Waze", "abrp" to "ABRP").forEach { (key, label) ->
-                                val enabled = destinationUrl(currentDestination.copy(app = key)) != null
-                                TextButton(onClick = { onChangeNavigationApp(currentDestination, key) }, enabled = enabled, modifier = Modifier.testTag("nav-app-$key")) {
-                                    Text((if (currentDestination.app == key) "✓  " else "") + label + if (!enabled) " (lien ou adresse manquant)" else "")
-                                }
-                            }
-                            HorizontalDivider()
-                            Text("Changer l’emplacement", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-                item { TextButton(onClick = { onPick("") }) { Text(emptyLabel) } }
-                items(entries) { entry ->
-                    TextButton(onClick = { onPick(entry.first) }, modifier = Modifier.fillMaxWidth()) {
-                        Text((if (entry.first == currentId) "✓  " else "     ") + entry.second, modifier = Modifier.fillMaxWidth())
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onAdd) { Text("+ Créer") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Fermer") } }
-    )
+private fun DestinationLibraryScreen(items: List<Destination>, onBack: () -> Unit, onAdd: () -> Unit, onEdit: (Destination) -> Unit, onAssign: (Destination) -> Unit, onPin: (Destination) -> Unit) {
+    var sort by remember { mutableStateOf("az") }
+    MusicLibraryScreen(items = items.map { it.asBrowserItem() }, sort = sort, onSort = { sort = it }, onBack = onBack, onAdd = onAdd,
+        onEdit = { p -> items.firstOrNull { it.id == p.id }?.let(onEdit) }, onAssign = { p -> items.firstOrNull { it.id == p.id }?.let(onAssign) },
+        onPin = { p -> items.firstOrNull { it.id == p.id }?.let(onPin) }, navigation = true)
 }
 
 
@@ -854,6 +771,7 @@ private fun ImprovementNotebookDialog(text: String, onChange: (String) -> Unit, 
 private fun DestinationEditorDialog(initial: Destination?, onDismiss: () -> Unit, onSave: (Destination) -> Unit, onDelete: (Destination) -> Unit) {
     val context = LocalContext.current
     var name by remember(initial?.id) { mutableStateOf(initial?.name.orEmpty()) }
+    var selectedTags by remember(initial?.id) { mutableStateOf(initial?.tags.orEmpty()) }
     var app by remember(initial?.id) { mutableStateOf(initial?.app ?: "maps") }
     var address by remember(initial?.id) { mutableStateOf(initial?.address.orEmpty()) }
     var abrpLink by remember(initial?.id) { mutableStateOf(initial?.abrpLink.orEmpty()) }
@@ -869,6 +787,7 @@ private fun DestinationEditorDialog(initial: Destination?, onDismiss: () -> Unit
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
                 OutlinedTextField(name, { name = it }, label = { Text("Nom") }, singleLine = true)
+                PlaylistTagEditor(selectedTags, onChange = { selectedTags = it }, navigation = true)
                 Text("APPLICATION DE GUIDAGE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                 listOf("maps" to "Google Maps", "waze" to "Waze", "abrp" to "ABRP").forEach { (key, label) ->
                     val selected = app == key
@@ -901,7 +820,7 @@ private fun DestinationEditorDialog(initial: Destination?, onDismiss: () -> Unit
         confirmButton = { TextButton(onClick = {
             if (name.isBlank()) error = "Donne un nom à cette destination."
             else if (address.isBlank() && abrpLink.isBlank()) error = "Ajoute au moins une adresse ou un lien ABRP."
-            else onSave((initial ?: Destination()).copy(name = name.trim(), app = app, address = address.trim(), abrpLink = abrpLink.trim(), imagePath = imagePath))
+            else onSave((initial ?: Destination()).copy(name = name.trim(), app = app, address = address.trim(), abrpLink = abrpLink.trim(), imagePath = imagePath, tags = selectedTags))
         }) { Text("Enregistrer") } },
         dismissButton = {
             Row {
