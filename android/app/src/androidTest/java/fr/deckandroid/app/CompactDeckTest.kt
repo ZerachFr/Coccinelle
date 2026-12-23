@@ -27,10 +27,10 @@ class CompactDeckTest {
         fun checkGrid(mode: String) {
             val root = compose.onNodeWithTag("compact-deck-root").getUnclippedBoundsInRoot()
             val grid = compose.onNodeWithTag("deck-grid-$mode").getUnclippedBoundsInRoot()
-            assertTrue("Grid should consume at least 80% of usable screen", grid.height.value > root.height.value * .80f)
+            assertTrue("Grid should consume at least 80% of usable screen", (grid.bottom-grid.top).value > (root.bottom-root.top).value * .80f)
             (1..8).forEach { index ->
                 val tile = compose.onNodeWithTag("$mode-slot-$index").assertIsDisplayed().getUnclippedBoundsInRoot()
-                assertTrue("Touch area must be at least 48 dp", tile.height.value >= 48f && tile.width.value >= 48f)
+                assertTrue("Touch area must be at least 48 dp", (tile.bottom-tile.top).value >= 48f && (tile.right-tile.left).value >= 48f)
             }
         }
         try {
