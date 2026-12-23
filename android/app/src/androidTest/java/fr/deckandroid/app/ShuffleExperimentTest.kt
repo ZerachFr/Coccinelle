@@ -1,7 +1,6 @@
 package fr.deckandroid.app
 
 import android.net.Uri
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -19,68 +18,85 @@ import org.junit.runner.RunWith
 class ShuffleExperimentTest {
     @get:Rule val compose = createEmptyComposeRule()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val prefs get() = context.getSharedPreferences("youtube_shuffle_experiment", 0)
 
-    @Test fun toolbarActivatesAndDisablesExperimentWithoutChangingPlaylist() {
-        val oldMode = ShuffleSettings.mode(context)
+    @Test fun directToolbarTogglePersistsAndControlsSharedLaunchRoute() {
+        val previous = prefs.all.toMap()
         val oldPage = DeckData.lastPage(context)
-        val oldResult = ShuffleSettings.result(context)
         val item = Playlist(id = "PLtest0123456789", name = "Test", videoId = "test-video")
         try {
-            ShuffleSettings.setMode(context, ShuffleExperimentMode.OFF)
+            YoutubeShuffle.setEnabled(context, false)
             DeckData.setLastPage(context, "music")
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 compose.onNodeWithTag("shuffle-experiment").assertIsNotSelected().performClick()
-                compose.onNodeWithTag("shuffle-mode-link").assertIsDisplayed().performClick()
                 compose.onNodeWithTag("shuffle-experiment").assertIsSelected()
-                assertEquals(ShuffleExperimentMode.LINK, ShuffleSettings.mode(context))
-                val experimental = Uri.parse(youtubeShuffleUrl(item, ShuffleSettings.mode(context)))
-                assertEquals("1", experimental.getQueryParameter("shuffle"))
-                assertEquals(item.id, experimental.getQueryParameter("list"))
-                assertEquals(item.videoId, experimental.getQueryParameter("v"))
+                assertTrue(YoutubeShuffle.enabled(context))
+                val intent = requireNotNull(audioShortcutIntent(context, item))
+                assertEquals(YOUTUBE_MUSIC_PACKAGE, intent.`package`)
+                assertEquals("1", intent.data?.getQueryParameter("shuffle"))
+                assertEquals(item.id, intent.data?.getQueryParameter("list"))
+                assertEquals(item.videoId, intent.data?.getQueryParameter("v"))
                 assertNull(Uri.parse(playlistUrl(item)).getQueryParameter("shuffle"))
                 scenario.recreate()
                 compose.onNodeWithTag("shuffle-experiment").assertIsSelected().performClick()
                 compose.onNodeWithTag("shuffle-experiment").assertIsNotSelected()
-                assertEquals(ShuffleExperimentMode.OFF, ShuffleSettings.mode(context))
-                compose.onNodeWithTag("shuffle-experiment").performClick()
-                compose.onNodeWithTag("shuffle-mode-session").performClick()
-                assertEquals(ShuffleExperimentMode.SESSION, ShuffleSettings.mode(context))
-                assertEquals(playlistUrl(item), youtubeShuffleUrl(item, ShuffleExperimentMode.SESSION))
+                assertFalse(YoutubeShuffle.enabled(context))
+                val off = requireNotNull(audioShortcutIntent(context, item))
+                assertNull(off.data?.getQueryParameter("shuffle"))
+                assertNull(off.`package`)
+                assertEquals(playlistUrl(item), off.dataString)
             }
         } finally {
-            ShuffleSettings.setMode(context, oldMode)
-            ShuffleSettings.result(context, oldResult)
+            restore(previous)
             DeckData.setLastPage(context, oldPage)
         }
     }
 
-    @Test fun disabledOrOtherSourceNeverRunsExperiment() {
-        val oldMode = ShuffleSettings.mode(context)
-        val oldResult = ShuffleSettings.result(context)
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
+    @Test fun legacyModesMigrateWithoutRetainingDiagnostic() {
+        val previous = prefs.all.toMap()
         try {
-            instrumentation.runOnMainSync {
-                ShuffleSettings.setMode(context, ShuffleExperimentMode.OFF)
-                assertFalse(YoutubeShuffleExperiment.launchIfEnabled(context,Playlist("test", "Test")) { fail("unexpected fallback") })
-                ShuffleSettings.setMode(context, ShuffleExperimentMode.SESSION)
-                assertFalse(YoutubeShuffleExperiment.launchIfEnabled(context,Playlist("test", "Radio",audioType="tunein")) { fail("unexpected fallback") })
-                assertFalse(YoutubeShuffleExperiment.launchIfEnabled(context, Playlist("test", "Test"), allowSessionProbe = false) { fail("widget must open immediately") })
-                // Some Google emulator images resolve YouTube Music. Inspect the target without launching it.
-                youtubeMusicTarget(context, Playlist("test", "Test"), ShuffleExperimentMode.LINK)?.let { target ->
-                    assertEquals(YOUTUBE_MUSIC_PACKAGE, target.`package`)
-                    assertEquals("1", target.data?.getQueryParameter("shuffle"))
-                }
-                // Inject an unavailable resolver; the fallback must be deterministic on every device.
-                for (mode in listOf(ShuffleExperimentMode.SESSION, ShuffleExperimentMode.LINK)) {
-                    ShuffleSettings.setMode(context, mode)
-                    var launched = false
-                    assertTrue(YoutubeShuffleExperiment.launchIfEnabled(context, Playlist("test", "Test"), resolveTarget = { _,_,_ -> null }) { launched = true })
-                    assertTrue(launched)
-                    assertTrue(ShuffleSettings.result(context).contains("indisponible"))
+            for ((mode, expected) in listOf("OFF" to false, "LINK" to true, "SESSION" to true, "" to false)) {
+                prefs.edit().clear().putString("mode", mode).putString("result", "diagnostic").commit()
+                assertEquals(expected, YoutubeShuffle.enabled(context))
+                assertEquals(expected, prefs.getBoolean("enabled", !expected))
+                assertFalse(prefs.contains("mode"))
+                assertFalse(prefs.contains("result"))
+            }
+            prefs.edit().clear().commit()
+            assertFalse(YoutubeShuffle.enabled(context))
+        } finally { restore(previous) }
+    }
+
+    @Test fun queryRewriteNeverChangesOtherParametersOrSources() {
+        val previous = prefs.all.toMap()
+        try {
+            val url = "https://music.youtube.com/watch?v=abc&list=PLx&shuffle=0&foo=a%2Bb&shuffle=1&foo=other#fragment"
+            val on = "https://music.youtube.com/watch?v=abc&list=PLx&foo=a%2Bb&foo=other&shuffle=1#fragment"
+            val off = "https://music.youtube.com/watch?v=abc&list=PLx&foo=a%2Bb&foo=other#fragment"
+            assertEquals(on, withYoutubePlaylistShuffle(url, true))
+            assertEquals(off, withYoutubePlaylistShuffle(url, false))
+            assertEquals(on, withYoutubePlaylistShuffle(on, true))
+            val nonPlaylist = "https://music.youtube.com/watch?v=abc"
+            assertEquals(nonPlaylist, withYoutubePlaylistShuffle(nonPlaylist,true))
+            val foreign = "https://music.youtube.com.example.org/watch?list=PLx&shuffle=0"
+            assertEquals(foreign, withYoutubePlaylistShuffle(foreign,true))
+            val radio = Playlist(id = "test", name = "Radio", audioType = "tunein", externalUrl = "https://tunein.com/radio/Test-s123/")
+            YoutubeShuffle.setEnabled(context, false)
+            val before = audioShortcutIntent(context, radio)
+            YoutubeShuffle.setEnabled(context, true)
+            assertEquals(before?.dataString, audioShortcutIntent(context, radio)?.dataString)
+            assertEquals(before?.`package`, audioShortcutIntent(context, radio)?.`package`)
+        } finally { restore(previous) }
+    }
+
+    private fun restore(previous: Map<String, *>) {
+        prefs.edit().clear().apply {
+            previous.forEach { (key, value) ->
+                when (value) {
+                    is String -> putString(key, value)
+                    is Boolean -> putBoolean(key, value)
                 }
             }
-        } finally {
-            instrumentation.runOnMainSync { ShuffleSettings.setMode(context, oldMode); ShuffleSettings.result(context, oldResult) }
-        }
+        }.commit()
     }
 }

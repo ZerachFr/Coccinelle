@@ -102,12 +102,7 @@ fun DeckApp(widgetRequest: Pair<String, Long>? = null, resumeSignal: Long = 0L) 
     var showThemePicker by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showNotebook by remember { mutableStateOf(false) }
-    var shuffleMode by remember { mutableStateOf(ShuffleSettings.mode(context)) }
-    var showShuffleSettings by remember { mutableStateOf(false) }
-    fun setShuffleMode(mode: ShuffleExperimentMode) {
-        ShuffleSettings.setMode(context, mode)
-        shuffleMode = mode
-    }
+    var shuffleEnabled by remember { mutableStateOf(YoutubeShuffle.enabled(context)) }
 
     var improvementNotes by remember { mutableStateOf(DeckData.improvementNotes(context)) }
     val palette = DeckThemes.get(themeId)
@@ -220,12 +215,9 @@ fun DeckApp(widgetRequest: Pair<String, Long>? = null, resumeSignal: Long = 0L) 
                 CompactToolbarButton("📍", "Navigation", "mode-navigation", pager.currentPage == 1 && library == null) {
                     library = null; scope.launch { pager.animateScrollToPage(1) }
                 }
-                CompactToolbarButton("🔃", "Aléatoire YouTube Music expérimental : ${shuffleMode.label}", "shuffle-experiment", shuffleMode != ShuffleExperimentMode.OFF) {
-                    if (shuffleMode == ShuffleExperimentMode.OFF) showShuffleSettings = true
-                    else {
-                        setShuffleMode(ShuffleExperimentMode.OFF)
-                        Toast.makeText(context, "Essais aléatoires désactivés pour les prochaines ouvertures.", Toast.LENGTH_SHORT).show()
-                    }
+                CompactToolbarButton("🔃", if (shuffleEnabled) "Aléatoire YouTube activé" else "Aléatoire YouTube désactivé", "shuffle-experiment", shuffleEnabled) {
+                    shuffleEnabled = !shuffleEnabled
+                    YoutubeShuffle.setEnabled(context, shuffleEnabled)
                 }
                 Spacer(Modifier.weight(1f))
                 CompactToolbarButton("▤", "Bibliothèque", "open-library", library != null) {
@@ -241,7 +233,6 @@ fun DeckApp(widgetRequest: Pair<String, Long>? = null, resumeSignal: Long = 0L) 
                         DropdownMenuItem(text = { Text("Sauvegarder") }, onClick = { showSettings = false; exportBackup.launch("coccinelle-backup.zip") })
                         DropdownMenuItem(text = { Text("Restaurer") }, onClick = { showSettings = false; importBackup.launch(arrayOf("application/zip", "application/octet-stream", "application/json", "text/json", "text/plain")) })
                         DropdownMenuItem(text = { Text("Carnet d’améliorations") }, onClick = { showSettings = false; showNotebook = true })
-                        DropdownMenuItem(text = { Text("Aléatoire YouTube Music (essai)") }, onClick = { showSettings = false; showShuffleSettings = true })
                     }
                 }
             }
@@ -346,32 +337,6 @@ fun DeckApp(widgetRequest: Pair<String, Long>? = null, resumeSignal: Long = 0L) 
             confirmButton = { TextButton(onClick = { showThemePicker = false }) { Text("Fermer") } }
         )
     }
-    }
-
-    if (showShuffleSettings) {
-        MaterialTheme(colorScheme = darkColorScheme(primary = palette.accent, secondary = palette.accentSecondary, background = palette.backgroundTop, surface = palette.panel, onSurface = palette.text, onSurfaceVariant = palette.muted)) {
-        AlertDialog(
-            onDismissRequest = { showShuffleSettings = false },
-            title = { Text("Aléatoire YouTube Music · essai") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("Deux méthodes non garanties. Vérifie le bouton aléatoire et les pistes suivantes dans YouTube Music, véhicule à l’arrêt.")
-                    ShuffleExperimentMode.entries.forEach { mode ->
-                        FilterChip(
-                            selected = shuffleMode == mode,
-                            onClick = { setShuffleMode(mode); showShuffleSettings = false },
-                            label = { Text(mode.label) },
-                            modifier = Modifier.fillMaxWidth().testTag("shuffle-mode-${mode.name.lowercase()}")
-                        )
-                    }
-                    Text("Lien : transmet shuffle=1 sans modifier ta fiche. Session : tente la commande Android si YouTube Music accepte la connexion et confirme la nouvelle playlist. Aucun accès aux notifications.")
-                    Text("Dernier résultat : ${ShuffleSettings.result(context)}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                    Text("Désactiver les essais ne force pas l’état de lecture actuel de YouTube Music. Les autres sources ne changent pas. Le mode Lien s’applique aussi aux widgets ; teste Session depuis les huit boutons de Coccinelle. Les widgets restent en ouverture habituelle dans ce mode.", style = MaterialTheme.typography.bodySmall)
-                }
-            },
-            confirmButton = { TextButton(onClick = { showShuffleSettings = false }) { Text("Fermer") } }
-        )
-        }
     }
 
     assignMusicSlot?.takeIf { it > 0 }?.let { slot ->
