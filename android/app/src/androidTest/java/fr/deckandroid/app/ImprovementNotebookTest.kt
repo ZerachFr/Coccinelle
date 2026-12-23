@@ -33,21 +33,21 @@ class ImprovementNotebookTest {
             DeckData.saveImprovementNotes(context, "")
             DeckData.setLastPage(context, "music")
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                compose.onNodeWithText("✎ Carnet d’améliorations").assertIsDisplayed().performClick()
+                compose.onNodeWithTag("open-improvement-notebook").assertIsDisplayed().performClick()
                 compose.onNodeWithTag("improvement-notebook-text").performTextReplacement(note)
                 compose.onNodeWithText("Fermer").performClick()
                 compose.waitForIdle()
                 assertEquals(note, DeckData.improvementNotes(context))
 
                 // Music library, navigation deck and GPS library share the same notebook.
-                compose.onNodeWithText("Bibliothèque  ›").performClick()
+                compose.onNodeWithTag("open-library").performClick()
                 compose.onNodeWithTag("open-improvement-notebook").assertIsDisplayed()
                 compose.onNodeWithText("‹ Retour").performClick()
-                compose.onNodeWithText("NAVIGATION").performClick()
+                compose.onNodeWithTag("mode-navigation").performClick()
                 compose.onNodeWithTag("open-improvement-notebook").performClick()
                 compose.onNodeWithTag("improvement-notebook-text").assertTextContains(note)
                 compose.onNodeWithText("Fermer").performClick()
-                compose.onNodeWithText("Bibliothèque  ›").performClick()
+                compose.onNodeWithTag("open-library").performClick()
                 compose.onNodeWithTag("open-improvement-notebook").assertIsDisplayed()
 
                 scenario.recreate()

@@ -73,6 +73,12 @@ jobs:
           adb shell settings put global animator_duration_scale 0
       - name: Run instrumented tests on Android
         run: gradle --no-daemon :app:connectedDebugAndroidTest
+      - name: Collect compact deck screenshots (synthetic emulator only)
+        if: always()
+        run: |
+          mkdir -p /tmp/coccinelle-deck-previews
+          adb pull /data/local/tmp/coccinelle-music.png /tmp/coccinelle-deck-previews/ || true
+          adb pull /data/local/tmp/coccinelle-navigation.png /tmp/coccinelle-deck-previews/ || true
       - name: Upload UI test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -82,5 +88,6 @@ jobs:
             android/app/build/reports/androidTests/connected/
             android/app/build/outputs/androidTest-results/connected/
             /tmp/coccinelle-emulator.log
+            /tmp/coccinelle-deck-previews/
           if-no-files-found: warn
           retention-days: 7

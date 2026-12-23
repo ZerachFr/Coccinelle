@@ -24,7 +24,7 @@ class TagCatalogueTest {
             DeckData.savePlaylists(context, emptyList()); DeckData.setLastPage(context,"music")
             assertTrue("Rock" in DeckData.tagCatalogue(context))
             ActivityScenario.launch(MainActivity::class.java).use {
-                compose.onNodeWithText("Bibliothèque  ›").performClick()
+                compose.onNodeWithTag("open-library").performClick()
                 compose.onNodeWithText("+ Ajouter").performClick()
                 compose.onNodeWithTag("create-tag").performScrollTo().performClick()
                 compose.onNodeWithTag("new-tag-name").performTextInput("  Évasion test  ")

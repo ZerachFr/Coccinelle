@@ -31,7 +31,7 @@ class WidgetPageTest {
             // it in ActivityScenario's synthetic task (which can intercept onNewIntent/teardown).
             activity = instrumentation.startActivitySync(nav) as MainActivity
             compose.onNodeWithTag("nav-slot-1").assertIsDisplayed()
-            compose.onNodeWithText("Bibliothèque  ›").performClick()
+            compose.onNodeWithTag("open-library").performClick()
             compose.onNodeWithText("Bibliothèque GPS").assertIsDisplayed()
             context.startActivity(music)
             compose.waitUntil(5_000) { DeckData.lastPage(context) == "music" }

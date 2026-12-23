@@ -24,7 +24,7 @@ class PlaylistLibraryTest {
             DeckData.savePlaylists(context, listOf(a,b)); DeckData.setLastPage(context,"music")
             DeckData.saveMusicSlots(context,(1..8).map { MusicSlot(it) })
             ActivityScenario.launch(MainActivity::class.java).use {
-                compose.onNodeWithText("Bibliothèque  ›").performClick()
+                compose.onNodeWithTag("open-library").performClick()
                 compose.onNodeWithTag("playlist-search").performTextInput("route")
                 compose.onNodeWithTag("playlist-row-test-a").assertIsDisplayed()
                 compose.onNodeWithTag("playlist-row-test-b").assertDoesNotExist()

@@ -39,6 +39,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -96,6 +100,7 @@ fun DeckApp(widgetRequest: Pair<String, Long>? = null, resumeSignal: Long = 0L) 
     var restoreUri by remember { mutableStateOf<Uri?>(null) }
     var themeId by remember { mutableStateOf(DeckData.theme(context)) }
     var showThemePicker by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     var showNotebook by remember { mutableStateOf(false) }
     var improvementNotes by remember { mutableStateOf(DeckData.improvementNotes(context)) }
     val palette = DeckThemes.get(themeId)
@@ -200,65 +205,37 @@ fun DeckApp(widgetRequest: Pair<String, Long>? = null, resumeSignal: Long = 0L) 
         onSurfaceVariant = palette.muted, outline = palette.border
     )) {
         CompositionLocalProvider(LocalDeckPalette provides palette) {
-        Column(Modifier.fillMaxSize().background(palette.backgroundTop).systemBarsPadding()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty() }
-                Text("v$version", color = palette.muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-                Button(onClick = { showNotebook = true }, modifier = Modifier.testTag("open-improvement-notebook")) {
-                    Text("✎ Carnet d’améliorations", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.fillMaxSize().background(palette.backgroundTop).systemBarsPadding().testTag("compact-deck-root")) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).testTag("compact-toolbar"), verticalAlignment = Alignment.CenterVertically) {
+                CompactToolbarButton("♫", "Musique", "mode-music", pager.currentPage == 0 && library == null) {
+                    library = null; scope.launch { pager.animateScrollToPage(0) }
+                }
+                CompactToolbarButton("📍", "Navigation", "mode-navigation", pager.currentPage == 1 && library == null) {
+                    library = null; scope.launch { pager.animateScrollToPage(1) }
+                }
+                Spacer(Modifier.weight(1f))
+                CompactToolbarButton("▤", "Bibliothèque", "open-library", library != null) {
+                    library = if (library != null) null else if (pager.currentPage == 0) "music" else "nav"
+                }
+                CompactToolbarButton("✎", "Carnet d’améliorations", "open-improvement-notebook") { showNotebook = true }
+                Box {
+                    CompactToolbarButton("⚙", "Réglages", "open-settings") { showSettings = true }
+                    DropdownMenu(expanded = showSettings, onDismissRequest = { showSettings = false }) {
+                        val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty() }
+                        Text("Coccinelle · v$version", modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = palette.muted, style = MaterialTheme.typography.labelMedium)
+                        DropdownMenuItem(text = { Text("Ambiance · ${palette.name}") }, onClick = { showSettings = false; showThemePicker = true })
+                        DropdownMenuItem(text = { Text("Sauvegarder") }, onClick = { showSettings = false; exportBackup.launch("coccinelle-backup.zip") })
+                        DropdownMenuItem(text = { Text("Restaurer") }, onClick = { showSettings = false; importBackup.launch(arrayOf("application/zip", "application/octet-stream", "application/json", "text/json", "text/plain")) })
+                        DropdownMenuItem(text = { Text("Carnet d’améliorations") }, onClick = { showSettings = false; showNotebook = true })
+                    }
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
         if (library == null) {
-            Column(Modifier.fillMaxSize().background(if (pager.currentPage == 0) musicBg else navBg).padding(horizontal = 16.dp, vertical = 14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("✦  COCCINELLE", color = palette.accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
-                        Text(if (pager.currentPage == 0) "Ton espace musique" else "Tes destinations", color = if (pager.currentPage == 0) palette.musicTile else palette.navigationTile, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    }
-                    Surface(color = palette.panelRaised, shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, palette.border)) {
-                        Text(if (pager.currentPage == 0) "8 DISQUES" else "8 ADRESSES", color = palette.text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(onClick = { showThemePicker = true }, color = palette.panelRaised.copy(alpha = .9f),
-                        shape = RoundedCornerShape(14.dp), border = androidx.compose.foundation.BorderStroke(1.dp, palette.accent.copy(alpha = .55f))) {
-                        Text(palette.name, color = palette.accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp))
-                    }
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { exportBackup.launch("coccinelle-backup.zip") }) { Text("⇧ Sauvegarder") }
-                    TextButton(onClick = { importBackup.launch(arrayOf("application/zip", "application/octet-stream", "application/json", "text/json", "text/plain")) }) { Text("⇩ Restaurer") }
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    Modifier.fillMaxWidth().background(palette.panel, RoundedCornerShape(18.dp)).padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    listOf("MUSIQUE", "NAVIGATION").forEachIndexed { index, label ->
-                        val selected = pager.currentPage == index
-                        Surface(
-                            onClick = { scope.launch { pager.animateScrollToPage(index) } },
-                            color = if (selected) (if (index == 0) palette.musicTile else palette.navigationTile).copy(alpha = .22f) else Color.Transparent,
-                            contentColor = if (selected) (if (index == 0) palette.musicTile else palette.navigationTile) else palette.muted,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                                Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
+            Column(Modifier.fillMaxSize().background(if (pager.currentPage == 0) musicBg else navBg).padding(horizontal = 6.dp, vertical = 4.dp)) {
                 HorizontalPager(state = pager, modifier = Modifier.weight(1f), pageSpacing = 10.dp) { page ->
                     if (page == 0) {
                         Column(Modifier.fillMaxSize()) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Mes disques", color = palette.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Spacer(Modifier.weight(1f))
-                                TextButton(onClick = { library = "music" }) { Text("Bibliothèque  ›") }
-                            }
                             SlotGrid(
                                 modifier = Modifier.weight(1f),
                                 titles = (1..8).map { n -> playlists.firstOrNull { it.id == musicSlots.first { s -> s.index == n }.playlistId }?.name ?: "Ajouter une liste" },
@@ -273,11 +250,6 @@ fun DeckApp(widgetRequest: Pair<String, Long>? = null, resumeSignal: Long = 0L) 
                         }
                     } else {
                         Column(Modifier.fillMaxSize()) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Mes destinations", color = palette.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Spacer(Modifier.weight(1f))
-                                TextButton(onClick = { library = "nav" }) { Text("Bibliothèque  ›") }
-                            }
                             SlotGrid(
                                 modifier = Modifier.weight(1f),
                                 titles = (1..8).map { n -> destinations.firstOrNull { it.id == navSlots.first { s -> s.index == n }.destinationId }?.name ?: "Ajouter une destination" },
@@ -448,6 +420,16 @@ fun DeckApp(widgetRequest: Pair<String, Long>? = null, resumeSignal: Long = 0L) 
     }
 }
 
+@Composable
+private fun CompactToolbarButton(glyph: String, description: String, tag: String, active: Boolean = false, onClick: () -> Unit) {
+    val palette = LocalDeckPalette.current
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp).testTag(tag).semantics { contentDescription = description; selected = active }) {
+        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(if (active) palette.panelRaised else Color.Transparent).then(if (active) Modifier.border(1.dp, palette.accent, RoundedCornerShape(12.dp)) else Modifier), contentAlignment = Alignment.Center) {
+            Text(glyph, color = if (active) palette.accent else palette.text, fontSize = 23.sp, maxLines = 1)
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SlotGrid(
@@ -459,15 +441,19 @@ private fun SlotGrid(
     onTap: (Int) -> Unit,
     onLong: (Int) -> Unit
 ) {
-    Column(modifier.fillMaxWidth()) {
-        repeat(4) { row ->
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                repeat(2) { col ->
-                    val index = row * 2 + col
-                    DeckTile(index + 1, titles[index], images[index], accent, Modifier.weight(1f).testTag("$slotPrefix-slot-${index + 1}"), { onTap(index + 1) }, { onLong(index + 1) })
+    BoxWithConstraints(modifier.fillMaxWidth().testTag("deck-grid-$slotPrefix")) {
+        // Two columns in portrait, four in landscape/wide layouts to preserve large tap targets.
+        val columns = if (maxWidth > maxHeight * 1.15f || maxWidth >= 700.dp) 4 else 2
+        val rows = 8 / columns
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(rows) { row ->
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    repeat(columns) { col ->
+                        val index = row * columns + col
+                        DeckTile(index + 1, titles[index], images[index], accent, Modifier.weight(1f).fillMaxHeight().testTag("$slotPrefix-slot-${index + 1}"), { onTap(index + 1) }, { onLong(index + 1) })
+                    }
                 }
             }
-            if (row < 3) Spacer(Modifier.height(8.dp))
         }
     }
 }
@@ -478,10 +464,10 @@ private fun DeckTile(number: Int, title: String, imagePath: String, accent: Colo
     val palette = LocalDeckPalette.current
     val bitmap = remember(imagePath) { if (imagePath.isNotBlank()) runCatching { BitmapFactory.decodeFile(imagePath)?.asImageBitmap() }.getOrNull() else null }
     Box(
-        modifier.shadow(14.dp, RoundedCornerShape(22.dp), ambientColor = accent.copy(alpha = .16f), spotColor = accent.copy(alpha = .22f))
-            .clip(RoundedCornerShape(22.dp))
+        modifier.shadow(4.dp, RoundedCornerShape(15.dp), ambientColor = accent.copy(alpha = .16f), spotColor = accent.copy(alpha = .22f))
+            .clip(RoundedCornerShape(15.dp))
             .background(Brush.linearGradient(listOf(accent.copy(alpha = .96f), accent.copy(alpha = .55f), palette.panel)))
-            .border(1.dp, accent.copy(alpha = .42f), RoundedCornerShape(22.dp))
+            .border(1.dp, accent.copy(alpha = .42f), RoundedCornerShape(15.dp))
             .combinedClickable(onClick = onTap, onLongClick = onLong)
     ) {
         if (bitmap != null) Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

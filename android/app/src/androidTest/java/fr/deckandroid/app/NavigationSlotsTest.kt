@@ -60,7 +60,7 @@ class NavigationSlotsTest {
                 scenario.recreate()
                 compose.onNodeWithTag("nav-slot-1").assertIsDisplayed()
                 compose.onNodeWithText("Adresse Beta").assertIsDisplayed()
-                compose.onNodeWithText("Bibliothèque  ›").performClick()
+                compose.onNodeWithTag("open-library").performClick()
                 compose.onNodeWithText("Bibliothèque GPS").assertIsDisplayed()
                 compose.onNodeWithText("Adresse Alpha").assertIsDisplayed()
                 compose.onNodeWithText("Adresse Beta").assertIsDisplayed()
