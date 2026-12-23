@@ -17,6 +17,7 @@ internal fun filterPlaylists(items: List<Playlist>, query: String, selected: Set
     return when (sort) {
         "plays" -> filtered.sortedByDescending { it.plays }
         "az" -> filtered.sortedBy { tagKey(it.name) }
+        "za" -> filtered.sortedByDescending { tagKey(it.name) }
         "added" -> filtered.sortedByDescending { it.addedAt }
         else -> filtered.sortedByDescending { it.lastPlayedAt }
     }

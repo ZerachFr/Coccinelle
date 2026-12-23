@@ -41,7 +41,7 @@ private fun PlaylistBrowser(items: List<Playlist>, sort: String, onSort: (String
     val tags = remember(items) { items.flatMap { it.tags }.distinctBy(::tagKey).sortedBy(::tagKey) }
     val filtered = remember(items, query, selected, untagged, sort, source) { filterPlaylists(if (source == null) items else items.filter { it.audioType == source }, query, selected, untagged, sort) }
     val sources = items.map { it.audioType }.distinct().sortedBy(::sourceLabel)
-    val labels = if (navigation) mapOf("az" to "A → Z", "added" to "Ajout récent") else mapOf("recent" to "Dernière écoute", "plays" to "Plus écoutées", "az" to "A → Z", "added" to "Ajout récent")
+    val labels = if (navigation) mapOf("az" to "A → Z", "za" to "Z → A", "added" to "Ajout récent") else mapOf("recent" to "Dernière écoute", "plays" to "Plus écoutées", "az" to "A → Z", "za" to "Z → A", "added" to "Ajout récent")
     var sorting by remember { mutableStateOf(false) }
     Column(modifier.fillMaxWidth()) {
         OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth().testTag(if (navigation) "destination-search" else "playlist-search"), singleLine = true, placeholder = { Text(if (navigation) "Rechercher nom, adresse ou tag" else "Rechercher titre ou tag") }, trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("×") } })
