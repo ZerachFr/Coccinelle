@@ -19,12 +19,17 @@ class PlaylistLibraryTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val original = ByteArrayOutputStream().also { BackupManager.export(context,it) }.toByteArray()
         val a = Playlist("test-a", "Route Rock", tags=listOf("Route", "Rock"))
-        val b = Playlist("test-b", "Jazz du soir", tags=listOf("Jazz"))
+        val b = Playlist("test-b", "Jazz du soir", audioType="pocketcasts", tags=listOf("Jazz"))
         try {
             DeckData.savePlaylists(context, listOf(a,b)); DeckData.setLastPage(context,"music")
             DeckData.saveMusicSlots(context,(1..8).map { MusicSlot(it) })
             ActivityScenario.launch(MainActivity::class.java).use {
                 compose.onNodeWithTag("open-library").performClick()
+                compose.onNodeWithTag("source-filter-toggle").performClick()
+                compose.onNodeWithTag("source-filter-pocketcasts").performClick()
+                compose.onNodeWithTag("playlist-row-test-b").assertIsDisplayed()
+                compose.onNodeWithTag("playlist-row-test-a").assertDoesNotExist()
+                compose.onNodeWithText("Effacer").performClick()
                 compose.onNodeWithTag("playlist-search").performTextInput("route")
                 compose.onNodeWithTag("playlist-row-test-a").assertIsDisplayed()
                 compose.onNodeWithTag("playlist-row-test-b").assertDoesNotExist()

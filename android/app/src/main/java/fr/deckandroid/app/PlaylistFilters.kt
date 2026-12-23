@@ -35,3 +35,6 @@ internal fun parseTagCatalogue(raw: String): List<String> = runCatching { org.js
 
 internal val suggestedDestinationTags = listOf("Maison", "Travail", "Famille", "Amis", "Loisirs", "Courses", "Vacances", "Santé")
 internal fun Destination.asBrowserItem() = Playlist(id=id, name=name, imagePath=imagePath, addedAt=addedAt, audioType="gps:$app", externalUrl=address, tags=tags)
+
+internal val knownGenreKeys = setOf("rock", "metal", "pop", "electro", "jazz", "classique", "blues", "rap", "hip-hop", "hip hop", "reggae", "soul", "funk", "country", "folk", "techno", "house", "punk", "disco", "r&b", "b.o.")
+internal fun isKnownGenre(value: String): Boolean = tagKey(value) in knownGenreKeys

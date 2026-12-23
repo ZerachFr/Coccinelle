@@ -14,6 +14,9 @@ class PlaylistFiltersTest {
         assertEquals(listOf(b,a), filterPlaylists(items, "", setOf("energie"), false, "plays"))
         assertEquals(listOf(c), filterPlaylists(items, "", emptySet(), true, "az"))
         assertEquals(listOf(b,c,a), filterPlaylists(items, "", emptySet(), false, "az"))
+        assertTrue(isKnownGenre("Électro"))
+        assertFalse(isKnownGenre("Route"))
+        assertFalse(isKnownGenre("Rock calme"))
         assertEquals(30, normalizeTags((1..30).map { "tag$it" }).size)
     }
 }

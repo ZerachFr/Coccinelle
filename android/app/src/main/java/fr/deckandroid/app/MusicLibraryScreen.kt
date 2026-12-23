@@ -4,6 +4,8 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -20,6 +22,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,20 +36,26 @@ private fun PlaylistBrowser(items: List<Playlist>, sort: String, onSort: (String
     var query by rememberSaveable { mutableStateOf("") }
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var untagged by rememberSaveable { mutableStateOf(false) }
+    var source by rememberSaveable { mutableStateOf<String?>(null) }
+    var sourceExpanded by rememberSaveable { mutableStateOf(false) }
     val tags = remember(items) { items.flatMap { it.tags }.distinctBy(::tagKey).sortedBy(::tagKey) }
-    val filtered = remember(items, query, selected, untagged, sort) { filterPlaylists(items, query, selected, untagged, sort) }
+    val filtered = remember(items, query, selected, untagged, sort, source) { filterPlaylists(if (source == null) items else items.filter { it.audioType == source }, query, selected, untagged, sort) }
+    val sources = items.map { it.audioType }.distinct().sortedBy(::sourceLabel)
     val labels = if (navigation) mapOf("az" to "A → Z", "added" to "Ajout récent") else mapOf("recent" to "Dernière écoute", "plays" to "Plus écoutées", "az" to "A → Z", "added" to "Ajout récent")
     var sorting by remember { mutableStateOf(false) }
     Column(modifier.fillMaxWidth()) {
         OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth().testTag(if (navigation) "destination-search" else "playlist-search"), singleLine = true, placeholder = { Text(if (navigation) "Rechercher nom, adresse ou tag" else "Rechercher titre ou tag") }, trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("×") } })
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            item { FilterChip(selected = selected.isEmpty() && !untagged, onClick = { selected = emptySet(); untagged = false }, label = { Text("Tous") }) }
-            item { FilterChip(selected = untagged, onClick = { untagged = !untagged; selected = emptySet() }, label = { Text("Sans tag") }) }
-            items(tags, key = ::tagKey) { tag -> val key = tagKey(tag); FilterChip(selected = key in selected, onClick = { untagged = false; selected = if (key in selected) selected - key else selected + key }, label = { Text(tag) }) }
+        CompactTagCloud(tags, selected, navigation, onToggle = { tag -> val key = tagKey(tag); untagged = false; selected = if (key in selected) selected - key else selected + key }, leading = {
+            CompactChip("Tous", selected.isEmpty() && !untagged && source == null, onClick = { selected = emptySet(); untagged = false; source = null })
+            CompactChip("Sans tag", untagged, onClick = { untagged = !untagged; selected = emptySet() })
+        })
+        if (sources.isNotEmpty()) {
+            CompactChip(if (source == null) "Sources ${if (sourceExpanded) "▴" else "▾"}" else "${sourceLabel(source!!)} ${if (sourceExpanded) "▴" else "▾"}", source != null, tag = "source-filter-toggle", onClick = { sourceExpanded = !sourceExpanded })
+            if (sourceExpanded) SourceCloud(sources, source) { source = it; sourceExpanded = false }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("${filtered.size} / ${items.size}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-            if (selected.isNotEmpty() || untagged) TextButton(onClick = { selected = emptySet(); untagged = false; query = "" }) { Text("Effacer", maxLines = 1) }
+            if (selected.isNotEmpty() || untagged || source != null || query.isNotBlank()) TextButton(onClick = { selected = emptySet(); untagged = false; source = null; query = "" }) { Text("Effacer", maxLines = 1) }
             Box { TextButton(onClick = { sorting = true }) { Text(labels[sort] ?: labels.values.first(), maxLines = 1) }; DropdownMenu(expanded = sorting, onDismissRequest = { sorting = false }) { labels.forEach { (key, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { onSort(key); sorting = false }) } } }
         }
         if (filtered.isEmpty()) Text("Aucun résultat", modifier = Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -134,13 +145,10 @@ internal fun PlaylistTagEditor(selected: List<String>, onChange: (List<String>) 
     Text("Tags · ${selected.size}/$MAX_TAGS_PER_PLAYLIST", fontWeight = FontWeight.SemiBold)
     if (selected.isNotEmpty()) Text(selected.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
     if (selected.size > MAX_TAGS_PER_PLAYLIST) Text("Les anciens tags sont conservés. Retire-en avant d’en ajouter.", style = MaterialTheme.typography.bodySmall)
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().testTag("playlist-tags")) {
-        items(mergeTags(selected, catalogue), key = ::tagKey) { tag ->
-            val key = tagKey(tag)
-            FilterChip(selected = key in keys, enabled = key in keys || selected.size < MAX_TAGS_PER_PLAYLIST,
-                onClick = { onChange(if (key in keys) selected.filterNot { tagKey(it) == key } else selected + tag) },
-                label = { Text(tag, maxLines = 1) }, modifier = Modifier.testTag("choose-tag-$key"))
-        }
+    Box(Modifier.fillMaxWidth().testTag("playlist-tags")) {
+        CompactTagCloud(mergeTags(selected, catalogue), keys, navigation, enabled = { tag -> tagKey(tag) in keys || selected.size < MAX_TAGS_PER_PLAYLIST }, onToggle = { tag ->
+            val key = tagKey(tag); onChange(if (key in keys) selected.filterNot { tagKey(it) == key } else selected + tag)
+        })
     }
     TextButton(onClick = { draft = ""; error = ""; creating = true }, modifier = Modifier.testTag("create-tag")) { Text("+ Nouveau tag") }
     if (catalogue.size >= MAX_TAG_CATALOGUE) Text("Catalogue complet : ${catalogue.size} tags. Les anciens tags restent disponibles.", style = MaterialTheme.typography.bodySmall)
@@ -164,4 +172,53 @@ internal fun PlaylistTagEditor(selected: List<String>, onChange: (List<String>) 
             }
         }
     }) { Text("Créer") } }, dismissButton = { TextButton(onClick = { creating = false }) { Text("Annuler") } })
+}
+
+
+/** A compact visible capsule with a generous surrounding touch area; no horizontal scrolling. */
+@Composable
+private fun CompactChip(label: String, active: Boolean, enabled: Boolean = true, tag: String? = null, onClick: () -> Unit) {
+    val palette = LocalDeckPalette.current
+    Box(Modifier.widthIn(min = 48.dp, max = 118.dp).heightIn(min = 44.dp).then(if (tag != null) Modifier.testTag(tag) else Modifier)
+        .semantics { selected = active }.clickable(enabled = enabled, role = Role.Checkbox, onClick = onClick), contentAlignment = Alignment.Center) {
+        Surface(shape = RoundedCornerShape(50), color = if (active) palette.accent.copy(alpha = .22f) else palette.panelRaised,
+            border = androidx.compose.foundation.BorderStroke(1.dp, if (active) palette.accent else palette.border)) {
+            Text(label, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (enabled) palette.text else palette.muted,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CompactTagCloud(tags: List<String>, selected: Set<String>, navigation: Boolean, enabled: (String) -> Boolean = { true }, onToggle: (String) -> Unit, leading: @Composable () -> Unit = {}) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val sorted = tags.sortedWith(compareBy<String>({ if (tagKey(it) in selected) 0 else 1 }, { if (!navigation && isKnownGenre(it)) 0 else 1 }, { tagKey(it) }))
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val limit = if (maxWidth < 350.dp) 6 else if (maxWidth < 500.dp) 8 else 12
+        val shown = if (expanded) sorted else sorted.take(limit)
+        Column {
+            FlowRow(modifier = if (expanded) Modifier.heightIn(max = 144.dp).verticalScroll(rememberScrollState()) else Modifier, horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                leading()
+                if (!navigation && shown.any(::isKnownGenre)) {
+                    Text("Genres", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 14.dp))
+                    shown.filter(::isKnownGenre).forEach { tag -> CompactChip(tag, tagKey(tag) in selected, enabled(tag), "choose-tag-${tagKey(tag)}") { onToggle(tag) } }
+                }
+                val personal = shown.filter { navigation || !isKnownGenre(it) }
+                if (personal.isNotEmpty() && !navigation) Text("Personnels", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 14.dp))
+                personal.forEach { tag -> CompactChip(tag, tagKey(tag) in selected, enabled(tag), "choose-tag-${tagKey(tag)}") { onToggle(tag) } }
+                if (!expanded && sorted.size > limit) CompactChip("+${sorted.size-limit}", false, onClick = { expanded = true })
+            }
+            if (expanded) CompactChip("Réduire", true, onClick = { expanded = false })
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SourceCloud(sources: List<String>, selected: String?, onPick: (String?) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        CompactChip("Toutes", selected == null, onClick = { onPick(null) })
+        sources.forEach { type -> CompactChip(sourceLabel(type), selected == type, tag = "source-filter-$type", onClick = { onPick(type) }) }
+    }
 }
