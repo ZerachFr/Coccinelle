@@ -89,7 +89,13 @@ internal fun audioShortcutIntent(context: Context, item: Playlist): Intent? = wh
     else -> null
 }
 
-internal fun launchAudioShortcut(context: Context, item: Playlist) {
+internal fun launchAudioShortcut(context: Context, item: Playlist, allowSessionProbe: Boolean = true) {
+    YoutubeShuffleExperiment.cancel()
+    if (YoutubeShuffleExperiment.launchIfEnabled(context, item, allowSessionProbe) { launchAudioShortcutNormally(context, item) }) return
+    launchAudioShortcutNormally(context, item)
+}
+
+private fun launchAudioShortcutNormally(context: Context, item: Playlist) {
     if (item.audioType in setOf("local", "local_playlist")) { launchLocalAudio(context, item); return }
     val intent = runCatching { audioShortcutIntent(context, item) }.getOrNull()
     if (intent == null) {
@@ -131,7 +137,7 @@ class WidgetAudioActivity : Activity() {
         val id = intent.data?.takeIf { it.scheme == "coccinelle" && it.authority == "audio" }?.lastPathSegment
         val item = DeckData.playlists(this).firstOrNull { it.id == id }
         if (item == null) Toast.makeText(this, "Ce raccourci audio n’existe plus.", Toast.LENGTH_LONG).show()
-        else launchAudioShortcut(this, item)
+        else launchAudioShortcut(this, item, allowSessionProbe = false)
         finish()
     }
 }

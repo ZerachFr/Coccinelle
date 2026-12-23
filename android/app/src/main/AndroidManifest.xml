@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <queries>
+        <package android:name="com.google.android.apps.youtube.music" />
         <package android:name="au.com.shiftyjelly.pocketcasts" />
         <package android:name="com.audible.application" />
         <package android:name="tunein.player" />
