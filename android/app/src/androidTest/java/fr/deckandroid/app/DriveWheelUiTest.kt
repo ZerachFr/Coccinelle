@@ -1,0 +1,138 @@
+package fr.deckandroid.app
+
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
+import android.widget.FrameLayout
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
+
+@RunWith(AndroidJUnit4::class)
+class DriveWheelUiTest {
+    @get:Rule val compose=createEmptyComposeRule()
+    private val instrument get()=InstrumentationRegistry.getInstrumentation()
+    private val context get()=instrument.targetContext
+    private fun savePreview(name:String,bytes:ByteArray){
+        if(Build.VERSION.SDK_INT>=31){
+            val fds=instrument.uiAutomation.executeShellCommandRw("sh -c 'cat > /data/local/tmp/$name.png'")
+            ParcelFileDescriptor.AutoCloseOutputStream(fds[1]).use{it.write(bytes)}
+            ParcelFileDescriptor.AutoCloseInputStream(fds[0]).use{it.readBytes()}
+        }
+    }
+    private fun preview(view:View):ByteArray {
+        val bitmap=Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        val out=ByteArrayOutputStream();bitmap.compress(Bitmap.CompressFormat.PNG,100,out);bitmap.recycle();return out.toByteArray()
+    }
+    @Test fun registeredWidgetInflatesAndOpensRealCategoryActivity() {
+        val providers=AppWidgetManager.getInstance(context).getInstalledProvidersForPackage(context.packageName,android.os.Process.myUserHandle())
+        val provider=providers.first{it.provider.className==DriveWheelWidgetReceiver::class.java.name}
+        assertEquals(4,provider.targetCellWidth);assertEquals(3,provider.targetCellHeight)
+        assertEquals(R.layout.drive_wheel_widget,provider.initialLayout)
+        @Suppress("DEPRECATION")
+        val info=context.packageManager.getPackageInfo(context.packageName,PackageManager.GET_SERVICES or PackageManager.GET_PERMISSIONS)
+        assertTrue(info.requestedPermissions.orEmpty().none{it in setOf("android.permission.QUERY_ALL_PACKAGES","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_COARSE_LOCATION","android.permission.BIND_NOTIFICATION_LISTENER_SERVICE","android.permission.BIND_ACCESSIBILITY_SERVICE")})
+        val monitor=instrument.addMonitor(DriveWheelActivity::class.java.name,null,false)
+        try{
+            var capture:ByteArray?=null
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity{activity->
+                    val root=DriveWheelWidget.views(context,125).apply(activity,FrameLayout(activity))
+                    val ids=listOf(R.id.drive_gps,R.id.drive_vehicles,R.id.drive_parking,R.id.drive_find,R.id.drive_networks,R.id.drive_services,R.id.drive_widget_center)
+                    assertTrue(ids.all{root.findViewById<View>(it).isClickable})
+                    val density=context.resources.displayMetrics.density
+                    val width=(290*density).toInt();val height=(190*density).toInt()
+                    root.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY))
+                    root.layout(0,0,width,height)
+                    assertTrue(ids.all{root.findViewById<View>(it).height>0})
+                    capture=preview(root)
+                    assertTrue(root.findViewById<View>(R.id.drive_networks).performClick())
+                }
+                val opened=monitor.waitForActivityWithTimeout(10000) as? DriveWheelActivity
+                assertNotNull(opened)
+                instrument.waitForIdleSync()
+                instrument.runOnMainSync{
+                    assertEquals("networks",opened!!.intent.getStringExtra(DriveWheelActivity.EXTRA_SECTOR))
+                    assertNotNull(opened.findViewById<View>(android.R.id.content).findViewWithTag<View>("drive_app_electra"))
+                    opened.findViewById<View>(android.R.id.content).findViewWithTag<View>("drive_next").performClick()
+                    assertNotNull(opened.findViewById<View>(android.R.id.content).findViewWithTag<View>("drive_app_zunder"))
+                    opened.finish()
+                }
+            }
+            capture?.let{savePreview("coccinelle-drive-widget",it)}
+        }finally{instrument.removeMonitor(monitor)}
+    }
+    @Test fun directNavigationEntryAndAccessibleTapWithoutLaunchingMissingApp(){
+        val monitor=instrument.addMonitor(DriveWheelActivity::class.java.name,null,false)
+        DriveWheelTestHooks.resolve={null}
+        try{
+            ActivityScenario.launch(MainActivity::class.java).use{
+                compose.onNodeWithTag("mode-navigation").performClick()
+                compose.onNodeWithTag("open-drive-wheel").performClick()
+                val opened=monitor.waitForActivityWithTimeout(10000) as? DriveWheelActivity
+                assertNotNull(opened);instrument.waitForIdleSync()
+                instrument.runOnMainSync{
+                    val root=opened!!.findViewById<View>(android.R.id.content)
+                    assertTrue(root.findViewWithTag<View>("drive_sector_vehicles").performClick())
+                    val button=root.findViewWithTag<View>("drive_app_kia")
+                    assertTrue(button.contentDescription.toString().contains("non disponible"))
+                    assertTrue(button.performClick()) // missing app prompts association instead of launching
+                }
+                instrument.waitForIdleSync()
+                assertFalse(opened!!.isFinishing)
+                instrument.runOnMainSync{opened.finish()}
+            }
+        }finally{DriveWheelTestHooks.resolve=null;instrument.removeMonitor(monitor)}
+    }
+    @Test fun holdGlideReleaseAndCancelAreExplicit(){
+        val launched=mutableListOf<String>()
+        DriveWheelTestHooks.resolve={entry->DriveLaunchTarget(ComponentName("test.synthetic",entry.id),entry.label)}
+        DriveWheelTestHooks.launch={target->launched.add(target.component.className);true}
+        fun center(view:View):Pair<Float,Float>{val xy=IntArray(2);view.getLocationOnScreen(xy);return xy[0]+view.width/2f to xy[1]+view.height/2f}
+        fun pointer(action:Int,point:Pair<Float,Float>,down:Long){
+            val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,point.first,point.second,0)
+            event.source=android.view.InputDevice.SOURCE_TOUCHSCREEN;instrument.sendPointerSync(event);event.recycle()
+        }
+        try{
+            ActivityScenario.launch<DriveWheelActivity>(Intent(context,DriveWheelActivity::class.java)).use{scenario->
+                var start=0f to 0f;var screenshot:ByteArray?=null
+                scenario.onActivity{activity->
+                    val root=activity.findViewById<View>(android.R.id.content)
+                    start=center(root.findViewWithTag("drive_sector_gps"))
+                    screenshot=preview(root)
+                }
+                screenshot?.let{savePreview("coccinelle-drive-wheel",it)}
+                var down=SystemClock.uptimeMillis();pointer(MotionEvent.ACTION_DOWN,start,down);SystemClock.sleep(2150)
+                instrument.waitForIdleSync()
+                scenario.onActivity{activity->assertNotNull(activity.findViewById<View>(android.R.id.content).findViewWithTag<View>("drive_drag_overlay"))}
+                pointer(MotionEvent.ACTION_UP,start,down);instrument.waitForIdleSync()
+                assertTrue(launched.isEmpty())
+                down=SystemClock.uptimeMillis();pointer(MotionEvent.ACTION_DOWN,start,down);SystemClock.sleep(2150)
+                instrument.waitForIdleSync()
+                var target=0f to 0f
+                scenario.onActivity{activity->
+                    val root=activity.findViewById<View>(android.R.id.content)
+                    target=center(root.findViewWithTag("drive_drag_choice_maps"))
+                }
+                pointer(MotionEvent.ACTION_MOVE,target,down);pointer(MotionEvent.ACTION_UP,target,down);instrument.waitForIdleSync()
+                assertEquals(listOf("maps"),launched)
+            }
+        }finally{DriveWheelTestHooks.resolve=null;DriveWheelTestHooks.launch=null}
+    }
+}

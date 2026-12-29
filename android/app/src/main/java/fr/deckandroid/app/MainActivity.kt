@@ -215,9 +215,15 @@ fun DeckApp(widgetRequest: Pair<String, Long>? = null, resumeSignal: Long = 0L) 
                 CompactToolbarButton("📍", "Navigation", "mode-navigation", pager.currentPage == 1 && library == null) {
                     library = null; scope.launch { pager.animateScrollToPage(1) }
                 }
-                CompactToolbarButton("🔃", if (shuffleEnabled) "Aléatoire YouTube activé" else "Aléatoire YouTube désactivé", "shuffle-experiment", shuffleEnabled) {
-                    shuffleEnabled = !shuffleEnabled
-                    YoutubeShuffle.setEnabled(context, shuffleEnabled)
+                if (pager.currentPage == 1) {
+                    CompactToolbarButton("◉", "Roue de mobilité", "open-drive-wheel") {
+                        context.startActivity(Intent(context, DriveWheelActivity::class.java))
+                    }
+                } else {
+                    CompactToolbarButton("🔃", if (shuffleEnabled) "Aléatoire YouTube activé" else "Aléatoire YouTube désactivé", "shuffle-experiment", shuffleEnabled) {
+                        shuffleEnabled = !shuffleEnabled
+                        YoutubeShuffle.setEnabled(context, shuffleEnabled)
+                    }
                 }
                 Spacer(Modifier.weight(1f))
                 CompactToolbarButton("▤", "Bibliothèque", "open-library", library != null) {
@@ -233,6 +239,7 @@ fun DeckApp(widgetRequest: Pair<String, Long>? = null, resumeSignal: Long = 0L) 
                         DropdownMenuItem(text = { Text("Sauvegarder") }, onClick = { showSettings = false; exportBackup.launch("coccinelle-backup.zip") })
                         DropdownMenuItem(text = { Text("Restaurer") }, onClick = { showSettings = false; importBackup.launch(arrayOf("application/zip", "application/octet-stream", "application/json", "text/json", "text/plain")) })
                         DropdownMenuItem(text = { Text("Carnet d’améliorations") }, onClick = { showSettings = false; showNotebook = true })
+                        DropdownMenuItem(text = { Text("Roue de mobilité") }, onClick = { showSettings = false; context.startActivity(Intent(context, DriveWheelActivity::class.java)) })
                         DropdownMenuItem(text = { Text("Widget multimédia") }, onClick = { showSettings = false; context.startActivity(Intent(context, MediaWidgetSettingsActivity::class.java)) })
                         DropdownMenuItem(text = { Text("Widget Réveil Courrier") }, onClick = { showSettings = false; context.startActivity(Intent(context, ReveilWidgetSettingsActivity::class.java)) })
                     }
