@@ -102,7 +102,7 @@ class DriveWheelUiTest {
             }
         }finally{DriveWheelTestHooks.resolve=null;instrument.removeMonitor(monitor)}
     }
-    @Test fun holdGlideReleaseAndCancelAreExplicit(){
+    @Test fun sameAnnularTapAndDwellAtBothLevelsWithCancellation(){
         val launched=mutableListOf<String>()
         DriveWheelTestHooks.resolve={entry->DriveLaunchTarget(ComponentName("test.synthetic",entry.id),entry.label)}
         DriveWheelTestHooks.launch={target->launched.add(target.component.className);true}
@@ -122,50 +122,69 @@ class DriveWheelUiTest {
             throw AssertionError("Wheel target $tag was not laid out and visible")
         }
         lateinit var active:DriveWheelActivity
-        fun pointer(scenario:ActivityScenario<DriveWheelActivity>,action:Int,point:Pair<Float,Float>,down:Long){
-            // Exercise the real Activity view hierarchy and OnTouchListener. The emulator's
-            // floating taskbar can otherwise intercept Instrumentation's system-wide injection.
+        fun pointer(action:Int,point:Pair<Float,Float>,down:Long,expectHandled:Boolean=true){
             instrument.runOnMainSync {
-                val activity=active
-                val origin=IntArray(2);activity.window.decorView.getLocationOnScreen(origin)
+                val origin=IntArray(2);active.window.decorView.getLocationOnScreen(origin)
                 val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,point.first,point.second,0)
                 event.source=android.view.InputDevice.SOURCE_TOUCHSCREEN
                 event.offsetLocation(-origin[0].toFloat(),-origin[1].toFloat())
-                assertTrue("Real touch hierarchy consumed action $action at $point",activity.dispatchTouchEvent(event))
+                val handled=active.dispatchTouchEvent(event)
+                if(expectHandled)assertTrue("Real touch hierarchy consumed action $action at $point",handled)
                 event.recycle()
             }
+        }
+        fun tap(point:Pair<Float,Float>){
+            val down=SystemClock.uptimeMillis();pointer(MotionEvent.ACTION_DOWN,point,down);pointer(MotionEvent.ACTION_UP,point,down)
+        }
+        fun capture(scenario:ActivityScenario<DriveWheelActivity>,name:String){
+            var bytes:ByteArray?=null
+            scenario.onActivity{bytes=preview(it.findViewById<View>(android.R.id.content))}
+            bytes?.let{savePreview(name,it)}
+        }
+        fun assertCategory(tag:String){
+            instrument.runOnMainSync{assertNotNull(active.findViewById<View>(android.R.id.content).findViewWithTag<View>(tag))}
         }
         try{
             ActivityScenario.launch<DriveWheelActivity>(Intent(context,DriveWheelActivity::class.java)).use{scenario->
                 scenario.onActivity{active=it}
-                val start=awaitCenter(scenario,"drive_center_handle");val gps=awaitCenter(scenario,"drive_sector_gps");val vehicle=awaitCenter(scenario,"drive_sector_vehicles");var screenshot:ByteArray?=null
-                scenario.onActivity{activity->screenshot=preview(activity.findViewById<View>(android.R.id.content))}
-                screenshot?.let{savePreview("coccinelle-drive-wheel",it)}
-                var down=SystemClock.uptimeMillis();pointer(scenario,MotionEvent.ACTION_DOWN,start,down);pointer(scenario,MotionEvent.ACTION_MOVE,gps,down);SystemClock.sleep(850)
-                var progressPreview:ByteArray?=null
-                instrument.runOnMainSync{assertNull(active.findViewById<View>(android.R.id.content).findViewWithTag<View>("drive_drag_overlay"));progressPreview=preview(active.findViewById<View>(android.R.id.content))}
-                pointer(scenario,MotionEvent.ACTION_MOVE,vehicle,down);SystemClock.sleep(1250)
-                instrument.runOnMainSync{assertNull(active.findViewById<View>(android.R.id.content).findViewWithTag<View>("drive_drag_overlay"))}
-                pointer(scenario,MotionEvent.ACTION_MOVE,start,down);progressPreview?.let{savePreview("coccinelle-drive-progress",it)};SystemClock.sleep(2150)
-                instrument.runOnMainSync{assertNull(active.findViewById<View>(android.R.id.content).findViewWithTag<View>("drive_drag_overlay"))}
-                pointer(scenario,MotionEvent.ACTION_MOVE,gps,down);SystemClock.sleep(2150)
-                instrument.waitForIdleSync()
-                awaitCenter(scenario,"drive_drag_choice_maps")
-                var radialPreview:ByteArray?=null
-                scenario.onActivity{activity->radialPreview=preview(activity.findViewById<View>(android.R.id.content))}
-                radialPreview?.let{savePreview("coccinelle-drive-radial",it)}
-                pointer(scenario,MotionEvent.ACTION_CANCEL,start,down);instrument.waitForIdleSync()
-                assertTrue(launched.isEmpty())
-                down=SystemClock.uptimeMillis();pointer(scenario,MotionEvent.ACTION_DOWN,start,down);pointer(scenario,MotionEvent.ACTION_MOVE,gps,down);SystemClock.sleep(2150)
-                awaitCenter(scenario,"drive_drag_choice_maps");pointer(scenario,MotionEvent.ACTION_UP,gps,down)
-                awaitCenter(scenario,"drive_app_waze");assertTrue(launched.isEmpty())
-                scenario.onActivity{activity->activity.findViewById<View>(android.R.id.content).findViewWithTag<View>("drive_back").performClick()}
-                awaitCenter(scenario,"drive_center_handle")
-                down=SystemClock.uptimeMillis();pointer(scenario,MotionEvent.ACTION_DOWN,start,down);pointer(scenario,MotionEvent.ACTION_MOVE,gps,down);SystemClock.sleep(2150)
-                instrument.waitForIdleSync()
-                val target=awaitCenter(scenario,"drive_drag_choice_maps")
-                pointer(scenario,MotionEvent.ACTION_MOVE,target,down);pointer(scenario,MotionEvent.ACTION_UP,target,down);instrument.waitForIdleSync()
-                assertEquals(listOf("maps"),launched)
+                val start=awaitCenter(scenario,"drive_center_handle");val gps=awaitCenter(scenario,"drive_sector_gps");val vehicle=awaitCenter(scenario,"drive_sector_vehicles")
+                capture(scenario,"coccinelle-v126-annulus")
+                // Switch and re-center before dwell; no category selection.
+                var down=SystemClock.uptimeMillis();pointer(MotionEvent.ACTION_DOWN,start,down);pointer(MotionEvent.ACTION_MOVE,gps,down);SystemClock.sleep(250)
+                capture(scenario,"coccinelle-v126-progress")
+                pointer(MotionEvent.ACTION_MOVE,vehicle,down);SystemClock.sleep(350)
+                assertCategory("drive_sector_gps")
+                pointer(MotionEvent.ACTION_MOVE,start,down);SystemClock.sleep(800)
+                assertCategory("drive_sector_gps")
+                pointer(MotionEvent.ACTION_CANCEL,start,down)
+                // Tap near the outside edge of the GPS wedge, beyond its rectangular icon/label.
+                var edge= gps
+                scenario.onActivity{activity->
+                    val layer=activity.findViewById<View>(android.R.id.content).findViewWithTag<View>("drive_annulus")
+                    val d=activity.resources.displayMetrics.density
+                    val radius=minOf(layer.width,layer.height)/2f-10*d
+                    edge=start.first to (start.second-radius)
+                }
+                tap(edge)
+                awaitCenter(scenario,"drive_app_maps");assertTrue(launched.isEmpty())
+                capture(scenario,"coccinelle-v126-submenu")
+                // Center short-tap = back; same visual/gesture contract after entering category.
+                tap(awaitCenter(scenario,"drive_center_handle"));awaitCenter(scenario,"drive_sector_gps")
+                val start2=awaitCenter(scenario,"drive_center_handle");val gps2=awaitCenter(scenario,"drive_sector_gps")
+                down=SystemClock.uptimeMillis();pointer(MotionEvent.ACTION_DOWN,start2,down);pointer(MotionEvent.ACTION_MOVE,gps2,down)
+                SystemClock.sleep(850);awaitCenter(scenario,"drive_app_maps")
+                // Releasing the old gesture after category transition cannot start an app.
+                pointer(MotionEvent.ACTION_UP,gps2,down,false);assertTrue(launched.isEmpty())
+                val submenu=awaitCenter(scenario,"drive_center_handle");val maps=awaitCenter(scenario,"drive_app_maps")
+                down=SystemClock.uptimeMillis();pointer(MotionEvent.ACTION_DOWN,submenu,down);pointer(MotionEvent.ACTION_MOVE,maps,down);SystemClock.sleep(230)
+                pointer(MotionEvent.ACTION_MOVE,submenu,down);SystemClock.sleep(800);assertTrue(launched.isEmpty())
+                pointer(MotionEvent.ACTION_CANCEL,submenu,down)
+                down=SystemClock.uptimeMillis();pointer(MotionEvent.ACTION_DOWN,submenu,down);pointer(MotionEvent.ACTION_MOVE,maps,down);SystemClock.sleep(850)
+                instrument.waitForIdleSync();assertEquals(listOf("maps"),launched)
+            }
+            ActivityScenario.launch<DriveWheelActivity>(Intent(context,DriveWheelActivity::class.java).putExtra(DriveWheelActivity.EXTRA_SECTOR,"gps")).use{scenario->
+                scenario.onActivity{active=it}
+                tap(awaitCenter(scenario,"drive_app_waze"));instrument.waitForIdleSync();assertEquals(listOf("maps","waze"),launched)
             }
         }finally{DriveWheelTestHooks.resolve=null;DriveWheelTestHooks.launch=null}
     }

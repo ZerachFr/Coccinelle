@@ -23,18 +23,24 @@ class DriveWheelCatalogTest {
         assertEquals(network,(0..2).flatMap{DriveWheelCatalog.page(network,it)})
         assertTrue(DriveWheelCatalog.page(network,3).isEmpty())
     }
-    @Test fun radialGeometryClampsAndRejectsUnsafeReleases() {
-        val p=DriveWheelGeometry.place(360f,520f,6,95f,72f,115f,5f,5f)!!
-        assertTrue(p.rects.all{it.x>=0&&it.y>=0&&it.x+it.width<=360&&it.y+it.height<=520})
-        p.rects.forEachIndexed{i,r->
-            assertEquals(i,DriveWheelGeometry.hit(p,r.x+r.width/2,r.y+r.height/2,true,34f))
-            assertNull(DriveWheelGeometry.hit(p,r.x+r.width/2,r.y+r.height/2,false,34f))
+    @Test fun annulusMatchesSectorsAndNeutralBoundaries() {
+        for(count in 1..6) {
+            val p=DriveWheelGeometry.place(360f,520f,count,1f)!!
+            assertTrue(p.rects.all{it.x>=0&&it.y>=0&&it.x+it.width<=360&&it.y+it.height<=520})
+            p.rects.forEachIndexed{i,r->
+                assertEquals(i,DriveWheelGeometry.hit(p,r.x+r.width/2,r.y+r.height/2))
+                val a=-Math.PI/2+i*2*Math.PI/count
+                val radius=p.outer-3
+                assertEquals(i,DriveWheelGeometry.hit(p,p.center.x+(radius*kotlin.math.cos(a)).toFloat(),p.center.y+(radius*kotlin.math.sin(a)).toFloat()))
+                val gap=a+Math.PI/count
+                val middle=(p.inner+p.outer)/2
+                assertNull(DriveWheelGeometry.hit(p,p.center.x+(middle*kotlin.math.cos(gap)).toFloat(),p.center.y+(middle*kotlin.math.sin(gap)).toFloat()))
+            }
+            assertTrue(DriveWheelGeometry.isCenter(p,p.center.x,p.center.y))
+            assertNull(DriveWheelGeometry.hit(p,p.center.x,p.center.y))
+            assertNull(DriveWheelGeometry.hit(p,-10f,-10f))
         }
-        assertNull(DriveWheelGeometry.hit(p,p.center.x,p.center.y,true,34f))
-        assertNull(DriveWheelGeometry.direction(p,p.center.x,p.center.y,6,40f))
-        p.rects.forEachIndexed{i,r->assertEquals(i,DriveWheelGeometry.direction(p,r.x+r.width/2,r.y+r.height/2,6,40f))}
-        assertNull(DriveWheelGeometry.hit(p,-10f,-10f,true,34f))
-        assertNull(DriveWheelGeometry.place(170f,170f,6,80f,62f,115f))
-        assertEquals(2000L,DriveWheelGeometry.HOLD_MS)
+        assertNull(DriveWheelGeometry.place(170f,170f,6,1f))
+        assertEquals(700L,DriveWheelGeometry.HOLD_MS)
     }
 }

@@ -55,44 +55,39 @@ internal object DriveWheelCatalog {
 }
 
 internal data class WheelPoint(val x: Float,val y: Float)
-internal data class WheelRect(val x: Float,val y: Float,val width: Float,val height: Float) {
-    fun contains(px: Float, py: Float) = px >= x && px < x+width && py >= y && py < y+height
-}
-internal data class WheelPlacement(val center: WheelPoint,val radius: Float,val rects: List<WheelRect>)
+internal data class WheelRect(val x: Float,val y: Float,val width: Float,val height: Float)
+internal data class WheelPlacement(val center: WheelPoint,val outer: Float,val inner: Float,val rects: List<WheelRect>)
 
-/** Pure geometry shared by wheel visuals and hit testing. Targets never overlap by design.
- * A centered, untouched, outside, or ambiguous release is a cancel, never an app launch. */
+/** One annulus for drawing and hit testing. The center, outside and narrow radial gaps
+ * are intentionally neutral; switching across one resets the dwell timer. */
 internal object DriveWheelGeometry {
-    const val HOLD_MS = 2000L
-    fun place(width: Float,height: Float,count: Int,tileWidth:Float,tileHeight:Float,maxRadius:Float,requestedX:Float=width/2,requestedY:Float=height/2): WheelPlacement? {
-        if (count !in 1..6 || min(width,height)<=0 || tileWidth<=0 || tileHeight<=0) return null
-        val radius = minOf(maxRadius,width/2-tileWidth/2-2,height/2-tileHeight/2-2)
-        if (radius < maxOf(tileWidth,tileHeight)*0.82f) return null
-        val marginX=radius+tileWidth/2+2;val marginY=radius+tileHeight/2+2
-        val center=WheelPoint(requestedX.coerceIn(marginX,width-marginX),requestedY.coerceIn(marginY,height-marginY))
+    const val HOLD_MS = 700L
+    const val HALF_GAP = 1.8f
+    fun place(width: Float,height: Float,count: Int,density:Float): WheelPlacement? {
+        if(count !in 1..6 || density<=0f)return null
+        val outer=min(width,height)/2f-5f*density
+        if(outer<105f*density)return null
+        val inner=max(38f*density,outer*.33f)
+        val r=(inner+outer)*.5f
+        val tileW=min(94f*density,2*r*sin(Math.PI/count).toFloat()*.85f).let { if(count==1)94f*density else it }
+        val tileH=min(65f*density,(outer-inner)*.78f)
+        val center=WheelPoint(width/2f,height/2f)
+        if(tileW<48f*density || tileH<43f*density)return null
         val rects=(0 until count).map { i ->
             val theta=-Math.PI/2 + i*(2*Math.PI/count)
-            WheelRect(center.x+(radius*cos(theta)).toFloat()-tileWidth/2,center.y+(radius*sin(theta)).toFloat()-tileHeight/2,tileWidth,tileHeight)
+            WheelRect(center.x+(r*cos(theta)).toFloat()-tileW/2f,center.y+(r*sin(theta)).toFloat()-tileH/2f,tileW,tileH)
         }
-        // At compact sizes rectangular labels may overlap. Fall back to the tappable menu.
-        if (rects.indices.any { a -> ((a+1) until rects.size).any{ b ->
-                val x=rects[a];val y=rects[b]; x.x < y.x+y.width && y.x < x.x+x.width && x.y < y.y+y.height && y.y < x.y+x.height
-            } }) return null
-        return WheelPlacement(center,radius,rects)
+        return WheelPlacement(center,outer,inner,rects)
     }
-    /** Direction is locked only while the pointer remains outside the center dead zone.
-     * A narrow angular gap prevents accidental selection when crossing sector boundaries. */
-    fun direction(placement:WheelPlacement,x:Float,y:Float,count:Int,dead:Float):Int? {
-        val dx=x-placement.center.x; val dy=y-placement.center.y
-        if(count<1 || hypot(dx,dy)<dead)return null
+    fun isCenter(p:WheelPlacement,x:Float,y:Float):Boolean = hypot(x-p.center.x,y-p.center.y)<p.inner
+    fun hit(p:WheelPlacement,x:Float,y:Float):Int? {
+        val dx=x-p.center.x;val dy=y-p.center.y;val radius=hypot(dx,dy)
+        val count=p.rects.size
+        if(count<1||radius<p.inner||radius>p.outer)return null
         val angle=(Math.toDegrees(atan2(dy.toDouble(),dx.toDouble()))+450.0)%360.0
         val step=360.0/count
-        val index=(angle/step).roundToInt()%count
-        val delta=abs(((angle-index*step+540.0)%360.0)-180.0)
-        return if(delta<=step/2-3)index else null
-    }
-    fun hit(placement: WheelPlacement, x:Float,y:Float, moved:Boolean,deadRadius:Float): Int? {
-        if (!moved || hypot(x-placement.center.x,y-placement.center.y) <= deadRadius) return null
-        return placement.rects.indices.filter{placement.rects[it].contains(x,y)}.singleOrNull()
+        val i=(angle/step).roundToInt()%count
+        val delta=abs(((angle-i*step+540.0)%360.0)-180.0)
+        return i.takeIf { delta<step/2-HALF_GAP }
     }
 }
