@@ -8,4 +8,6 @@
     <string name="widget_media_description">Sélectionner une application, l’ouvrir et envoyer des commandes multimédias Android, sans accès aux notifications.</string>
     <string name="widget_reveil_name">Coccinelle – Réveil Courrier</string>
     <string name="widget_reveil_description">Titres de l’édition du Réveil Courrier et liens vers le site original.</string>
+    <string name="widget_drive_wheel_name">Coccinelle · Roue de mobilité</string>
+    <string name="widget_drive_wheel_description">Six secteurs d’applications de mobilité, à ouvrir uniquement à l’arrêt.</string>
 </resources>
