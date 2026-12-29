@@ -151,9 +151,17 @@ internal object ReveilParser {
         val headings=visibleHeadings.mapNotNull { h -> text(h).takeIf { it.length in 12..350 }?.let { it to h } }
         if (headings.isEmpty()) return null
         val headingKeys=headings.map { key(it.first) }
-        val nav=top.filter { it.tagName()=="a" && it.hasAttr("href") }.mapNotNull { a ->
-            text(a).takeIf { it.length in 12..350 && key(it) in headingKeys }?.let { it to a }
+        val topLinks=top.filter { it.tagName()=="a" && it.hasAttr("href") }.mapNotNull { a ->
+            text(a).takeIf { it.length in 12..350 }?.let { it to a }
         }
+        // A visible, title-sized editorial link that points to an article or edition
+        // anchor cannot silently disappear from the list when its corresponding heading
+        // is missing/hidden. Only the exact sommaire is acceptable, not a partial list.
+        if (topLinks.any { (title,a) ->
+                key(title) !in headingKeys && (ReveilLinks.article(a.attr("href"),effective)!=null ||
+                    ReveilLinks.anchor(a.attr("href"),effective)!=null)
+            }) return null
+        val nav=topLinks.filter { (title,_) -> key(title) in headingKeys }
         // Mobile/desktop duplicate links are harmless, but require one coherent ordered
         // selection of unique titles also present in the same edition's visible H3 headings.
         val ordered=nav.distinctBy { key(it.first) }
