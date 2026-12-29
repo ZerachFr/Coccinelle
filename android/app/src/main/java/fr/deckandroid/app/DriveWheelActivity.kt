@@ -11,6 +11,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -36,6 +37,11 @@ class DriveWheelActivity:ComponentActivity(){
     private var page=0
     private val handler=Handler(Looper.getMainLooper())
     private var hold:Runnable?=null
+    private var dwellIndex:Int?=null
+    private var dwellStart=0L
+    private var gestureRing:WheelRingView?=null
+    private var pointerX=0f;private var pointerY=0f
+    private var selectedGroup:DriveSector?=null
     private var heldView:View?=null
     private var drag:DragState?=null
     private var overlay:FrameLayout?=null
@@ -78,7 +84,7 @@ class DriveWheelActivity:ComponentActivity(){
         panel.addView(wheel,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f))
         controls=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER;setPadding(0,px(3f),0,0)}
         panel.addView(controls,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT))
-        guidance=label("",12f).apply{setTextColor(color(R.color.media_muted));setPadding(px(8f),px(6f),px(8f),px(4f))}
+        guidance=label("",12f).apply{setLines(2);ellipsize=android.text.TextUtils.TruncateAt.END;setTextColor(color(R.color.media_muted));setPadding(px(8f),px(6f),px(8f),px(4f))}
         panel.addView(guidance)
         wheel.addOnLayoutChangeListener{_,left,topEdge,right,bottom,_,_,_,_ ->
             val w=right-left;val h=bottom-topEdge
@@ -107,7 +113,7 @@ class DriveWheelActivity:ComponentActivity(){
         controls.removeAllViews()
         val kind=sector
         if(kind==null){
-            guidance.text="Appui bref : ouvrir un secteur. Maintiens 2 s, glisse puis relâche sur l’application."
+            guidance.text="Pars du centre, glisse vers un secteur et attends 2 s. Ou touche directement un secteur."
             controls.addView(compactButton("Fermer","drive_close"){finish()})
         }else{
             val all=apps.entries(kind);val count=DriveWheelCatalog.pageCount(all);page=page.coerceIn(0,count-1)
@@ -124,16 +130,20 @@ class DriveWheelActivity:ComponentActivity(){
         if(kind==null){
             val kinds=DriveSector.entries
             val tiles=kinds.map{ k ->
-                tile(k.shortLabel,k.glyph,apps.entries(k).asSequence().mapNotNull{apps.resolve(it)}.distinctBy{it.component}.take(2).toList(),true).apply{
+                tile(k.shortLabel,k.glyph,emptyList(),true,k).apply{
                     tag="drive_sector_${k.key}";contentDescription=k.label;setOnClickListener{show(k)}
-                    installGesture(this,k)
                 }
             }
             val placement=placement(tiles.size,wheel.width.toFloat(),wheel.height.toFloat())
             if(placement!=null){
-                wheel.addView(WheelRingView(this,placement,tiles.size),match())
+                val ring=WheelRingView(this,placement,tiles.size)
+                wheel.addView(ring,match())
                 addTiles(wheel,tiles,placement)
-                center(wheel,placement,"Roue","Choisir une direction")
+                val handle=center(wheel,placement,"◎","Glisser")
+                handle.tag="drive_center_handle"
+                handle.contentDescription="Glisser depuis le centre pour choisir une direction"
+                handle.isClickable=true
+                installGesture(handle,placement,ring)
             }else grid(tiles)
         }else{
             val entries=DriveWheelCatalog.page(apps.entries(kind),page)
@@ -142,7 +152,8 @@ class DriveWheelActivity:ComponentActivity(){
                 setOnClickListener{choose(e)}
             }}
             val placement=placement(tiles.size,wheel.width.toFloat(),wheel.height.toFloat())
-            if(placement!=null){
+            if(tiles.isEmpty()){wheel.addView(label("Aucun raccourci. Utilise Gérer pour en ajouter.",15f),match())}
+            else if(placement!=null){
                 wheel.addView(WheelRingView(this,placement,tiles.size),match());addTiles(wheel,tiles,placement)
                 center(wheel,placement,kind.glyph,"Retour"){back()}
             }else grid(tiles)
@@ -157,7 +168,7 @@ class DriveWheelActivity:ComponentActivity(){
         if(tileW<dp(70f)||tileH<dp(58f))return null
         return DriveWheelGeometry.place(w,h,count,tileW,tileH,dp(126f),x,y)
     }
-    private fun tile(text:String,glyph:String,targets:List<DriveLaunchTarget>,active:Boolean):LinearLayout {
+    private fun tile(text:String,glyph:String,targets:List<DriveLaunchTarget>,active:Boolean,kind:DriveSector?=null):LinearLayout {
         return LinearLayout(this).apply{
             orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(px(4f),px(4f),px(4f),px(3f))
             background=rounded(color(R.color.media_panel),color(R.color.media_outline),23f)
@@ -167,7 +178,8 @@ class DriveWheelActivity:ComponentActivity(){
                 icons.addView(ImageView(context).apply{setImageDrawable(icon);scaleType=ImageView.ScaleType.FIT_CENTER;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO},
                     LinearLayout.LayoutParams(px(28f),px(28f)).apply{leftMargin=px(1f);rightMargin=px(1f)})
             }}
-            if(icons.childCount==0)icons.addView(label(glyph,24f,true).apply{setTextColor(color(R.color.media_accent))})
+            if(kind!=null)icons.addView(DriveSectorIcon(context,kind),LinearLayout.LayoutParams(px(32f),px(32f)))
+            else if(icons.childCount==0)icons.addView(label(glyph,24f,true).apply{setTextColor(color(R.color.media_accent))})
             addView(icons,LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,px(30f)))
             addView(label(text,11.5f,true).apply{maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO})
             if(!active)alpha=.62f
@@ -182,7 +194,7 @@ class DriveWheelActivity:ComponentActivity(){
             container.addView(tile,FrameLayout.LayoutParams(rect.width.roundToInt(),rect.height.roundToInt()).apply{leftMargin=rect.x.roundToInt();topMargin=rect.y.roundToInt()})
         }
     }
-    private fun center(container:FrameLayout,placement:WheelPlacement,glyph:String,text:String,action:(()->Unit)?=null){
+    private fun center(container:FrameLayout,placement:WheelPlacement,glyph:String,text:String,action:(()->Unit)?=null):View{
         val size=px(72f)
         val view=label("$glyph\n$text",12f,true).apply{
             background=rounded(color(R.color.media_selected),color(R.color.media_accent),50f)
@@ -190,6 +202,7 @@ class DriveWheelActivity:ComponentActivity(){
             else importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         container.addView(view,FrameLayout.LayoutParams(size,size).apply{leftMargin=(placement.center.x-size/2).roundToInt();topMargin=(placement.center.y-size/2).roundToInt()})
+        return view
     }
     /** Small landscape/multi-window fallback has exactly the same accessible app choices. */
     private fun grid(tiles:List<View>){
@@ -202,35 +215,56 @@ class DriveWheelActivity:ComponentActivity(){
         }
         scroll.addView(container,FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));wheel.addView(scroll,match())
     }
-    private fun installGesture(tile:View,kind:DriveSector){
-        var startX=0f;var startY=0f;var pointer=-1;var cancelled=false;var longAttempt=false
-        tile.setOnTouchListener{v,event ->
+    private fun installGesture(handle:View,placement:WheelPlacement,ring:WheelRingView){
+        var pointer=-1
+        handle.setOnTouchListener{v,event ->
             when(event.actionMasked){
                 MotionEvent.ACTION_DOWN->{
-                    cancelGesture();heldView=v;pointer=event.getPointerId(0);startX=event.rawX;startY=event.rawY;cancelled=false;longAttempt=false;v.isPressed=true
-                    v.parent.requestDisallowInterceptTouchEvent(true)
-                    hold=Runnable{
-                        if(!cancelled&&heldView==v){longAttempt=true;beginDrag(kind,startX,startY)}
-                    }.also{handler.postDelayed(it,DriveWheelGeometry.HOLD_MS)}
+                    cancelGesture();heldView=v;pointer=event.getPointerId(0);v.isPressed=true
+                    gestureRing=ring;v.parent.requestDisallowInterceptTouchEvent(true)
                     true
                 }
                 MotionEvent.ACTION_MOVE->{
-                    if(pointer!=event.getPointerId(0)||event.pointerCount!=1){cancelled=true;cancelGesture()}
-                    else if(drag!=null){highlight(event.rawX,event.rawY)}
-                    else if(!longAttempt&&hypot(event.rawX-startX,event.rawY-startY)>dp(20f)){cancelled=true;hold?.let(handler::removeCallbacks);hold=null;v.isPressed=false}
-                    true
+                    if(heldView!=v || pointer!=event.getPointerId(0)||event.pointerCount!=1){cancelGesture();true}
+                    else {
+                        pointerX=event.rawX;pointerY=event.rawY
+                        if(drag!=null)highlight(pointerX,pointerY)
+                        else if(selectedGroup==null){
+                            val point=local(pointerX,pointerY)
+                            val next=DriveWheelGeometry.direction(placement,point.x,point.y,DriveSector.entries.size,dp(65f))
+                            if(next!=dwellIndex){
+                                hold?.let(handler::removeCallbacks);hold=null;dwellIndex=next;dwellStart=SystemClock.uptimeMillis()
+                                ring.selected=next ?: -1;ring.progress=0f;ring.invalidate()
+                                if(next!=null){
+                                    val kind=DriveSector.entries[next]
+                                    guidance.text="Maintiens vers ${kind.shortLabel} pour valider"
+                                    val tick=object:Runnable{
+                                        override fun run(){
+                                            if(heldView!=v || dwellIndex!=next)return
+                                            ring.progress=((SystemClock.uptimeMillis()-dwellStart).toFloat()/DriveWheelGeometry.HOLD_MS).coerceIn(0f,1f)
+                                            ring.invalidate()
+                                            if(ring.progress>=1f){selectedGroup=kind;beginDrag(kind,pointerX,pointerY);hold=null}
+                                            else handler.postDelayed(this,16L)
+                                        }
+                                    }
+                                    hold=tick;handler.post(tick)
+                                }else guidance.text="Pars du centre et glisse vers un secteur."
+                            }
+                        }
+                        true
+                    }
                 }
                 MotionEvent.ACTION_UP->{
-                    val state=drag
-                    val choice=if(state!=null&&!cancelled)hit(state,event.rawX,event.rawY) else null
+                    val state=drag;val group=selectedGroup
+                    val choice=if(state!=null)hit(state,event.rawX,event.rawY)else null
+                    val stationary=state==null || hypot(event.rawX-state.originX,event.rawY-state.originY)<=dp(22f)
                     cancelGesture();v.parent?.requestDisallowInterceptTouchEvent(false)
-                    if(choice?.more==true)show(kind,1)
+                    if(choice?.more==true && group!=null)show(group,1)
                     else if(choice?.entry!=null)choose(choice.entry)
-                    else if(longAttempt&&state==null&&!cancelled)show(kind) // compact layout fallback
-                    else if(!longAttempt&&!cancelled)v.performClick()
+                    else if(group!=null && stationary)show(group)
                     true
                 }
-                MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL->{cancelled=true;cancelGesture();v.parent?.requestDisallowInterceptTouchEvent(false);true}
+                MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL->{cancelGesture();v.parent?.requestDisallowInterceptTouchEvent(false);true}
                 else->true
             }
         }
@@ -239,6 +273,7 @@ class DriveWheelActivity:ComponentActivity(){
     private fun beginDrag(kind:DriveSector,rawX:Float,rawY:Float){
         val start=local(rawX,rawY)
         val entries=apps.entries(kind);val choices=DriveWheelCatalog.page(entries,0).map{Choice(it.label,it)}+(if(entries.size>5)listOf(Choice("Voir plus",more=true))else emptyList())
+        if(choices.isEmpty())return
         val place=placement(choices.size,wheel.width.toFloat(),wheel.height.toFloat(),start.x,start.y) ?: return
         val layer=FrameLayout(this).apply{
             setBackgroundColor(color(R.color.media_surface));importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
@@ -250,7 +285,7 @@ class DriveWheelActivity:ComponentActivity(){
         addTiles(layer,tiles,place);center(layer,place,"×","Annuler")
         wheel.addView(layer,match());overlay=layer
         drag=DragState(kind,rawX,rawY,place,choices,ring,tiles)
-        guidance.text="Glisse sur une icône et relâche. Relâche au centre ou hors des icônes pour annuler."
+        guidance.text="Glisse et relâche sur une icône, ou relâche sans bouger pour ouvrir le menu."
         heldView?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
     }
     private fun hit(state:DragState,x:Float,y:Float):Choice? {
@@ -261,13 +296,15 @@ class DriveWheelActivity:ComponentActivity(){
     private fun highlight(x:Float,y:Float){
         val state=drag ?: return
         val choice=hit(state,x,y);val selected=if(choice==null)-1 else state.choices.indexOf(choice)
-        state.ring.selected=selected;state.ring.invalidate()
+        state.ring.selected=selected;state.ring.progress=1f;state.ring.invalidate()
         state.tiles.forEachIndexed{i,v->v.background=rounded(color(if(i==selected)R.color.media_selected else R.color.media_panel),color(if(i==selected)R.color.media_accent else R.color.media_outline),23f)}
     }
     private fun cancelGesture(){
         hold?.let(handler::removeCallbacks);hold=null;heldView?.isPressed=false;heldView=null
+        gestureRing?.let{it.selected=-1;it.progress=0f;it.invalidate()};gestureRing=null;dwellIndex=null;selectedGroup=null
         val layer=overlay;overlay=null;drag=null
-        if(layer!=null&&::wheel.isInitialized){wheel.removeView(layer);guidance.text="Appui bref : ouvrir un secteur. Maintiens 2 s, glisse puis relâche sur l’application."}
+        if(layer!=null&&::wheel.isInitialized)wheel.removeView(layer)
+        if(::guidance.isInitialized&&sector==null)guidance.text="Pars du centre, glisse vers un secteur et attends 2 s. Ou touche directement un secteur."
     }
     private fun choose(entry:DriveEntry){
         if(apps.launch(entry)){finish();return}
@@ -323,6 +360,7 @@ class DriveWheelActivity:ComponentActivity(){
 private class WheelRingView(context:Context,private val placement:WheelPlacement,private val count:Int):View(context){
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
     var selected=-1
+    var progress=0f
     init{importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO}
     override fun onDraw(canvas:Canvas){
         super.onDraw(canvas)
@@ -336,9 +374,41 @@ private class WheelRingView(context:Context,private val placement:WheelPlacement
             val start=-90f+i*step-step/2+gap;val span=step-2*gap
             val path=Path().apply{arcTo(outerRect,start,span,true);arcTo(innerRect,start+span,-span);close()}
             paint.style=Paint.Style.FILL;paint.color=ContextCompat.getColor(context,if(i==selected)R.color.media_accent else R.color.media_selected)
-            paint.alpha=if(i==selected)165 else 100;canvas.drawPath(path,paint)
+            paint.alpha=if(i==selected)95 else 100;canvas.drawPath(path,paint)
+            if(i==selected&&progress>0f){
+                val r=inner+(outer-inner)*progress
+                val fill=RectF(cx-r,cy-r,cx+r,cy+r)
+                val segment=Path().apply{arcTo(fill,start,span,true);arcTo(innerRect,start+span,-span);close()}
+                paint.alpha=210;canvas.drawPath(segment,paint)
+                // Radial arrow travels outward as the sector validates.
+                canvas.save();canvas.rotate(-90f+i*step,cx,cy)
+                val arrowX=cx+r-7*density
+                val arrow=Path().apply{moveTo(arrowX,cy);lineTo(arrowX-10*density,cy-7*density);lineTo(arrowX-10*density,cy+7*density);close()}
+                paint.color=ContextCompat.getColor(context,R.color.media_text);paint.alpha=255;canvas.drawPath(arrow,paint);canvas.restore()
+            }
             paint.style=Paint.Style.STROKE;paint.color=ContextCompat.getColor(context,if(i==selected)R.color.media_accent else R.color.media_outline)
             paint.alpha=if(i==selected)255 else 150;paint.strokeWidth=1.2f*density;canvas.drawPath(path,paint)
         }
+    }
+}
+
+/** Consistent 24-unit rounded line glyphs rather than a mixture of text and vendor logos. */
+private class DriveSectorIcon(context:Context,private val sector:DriveSector):View(context){
+    private val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{strokeWidth=1.75f;style=Paint.Style.STROKE;strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND}
+    init{importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO}
+    override fun onDraw(canvas:Canvas){
+        val scale=min(width,height)/24f
+        canvas.save();canvas.translate((width-24*scale)/2,(height-24*scale)/2);canvas.scale(scale,scale)
+        p.color=ContextCompat.getColor(context,R.color.media_accent)
+        fun path(vararg xy:Float){val q=Path();q.moveTo(xy[0],xy[1]);for(i in 2 until xy.size step 2)q.lineTo(xy[i],xy[i+1]);canvas.drawPath(q,p)}
+        fun circle(x:Float,y:Float,r:Float)=canvas.drawCircle(x,y,r,p)
+        when(sector){
+            DriveSector.GPS->{path(4f,11f,21f,3f,13f,20f,11f,13f,4f,11f)}
+            DriveSector.VEHICLES->{path(3f,16f,3f,11f,6f,6f,18f,6f,21f,11f,21f,16f,3f,16f);path(3f,11f,21f,11f);circle(7f,17f,2f);circle(17f,17f,2f)}
+            DriveSector.PARKING->{canvas.drawRoundRect(3f,3f,21f,21f,4f,4f,p);path(9f,17f,9f,7f,13f,7f,16f,9f,16f,11f,13f,13f,9f,13f)}
+            DriveSector.FIND->{circle(10f,9f,6f);path(14f,14f,21f,21f);path(11f,4f,7f,10f,11f,10f,9f,14f)}
+            DriveSector.NETWORKS->{path(13f,2f,5f,13f,11f,13f,10f,22f,19f,10f,13f,10f,13f,2f)}
+            DriveSector.SERVICES->{circle(12f,12f,9f);path(7f,12f,17f,12f);path(12f,7f,12f,17f)}
+        };canvas.restore()
     }
 }
