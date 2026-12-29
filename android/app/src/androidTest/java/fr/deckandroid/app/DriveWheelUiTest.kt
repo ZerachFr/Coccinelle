@@ -83,6 +83,39 @@ class DriveWheelUiTest {
             capture?.let{savePreview("coccinelle-drive-widget",it)}
         }finally{instrument.removeMonitor(monitor)}
     }
+    @Test fun realPickerAndOfficialResolutionStayInCurrentProfile(){
+        val apps=DriveWheelApps(context)
+        val choices=apps.choices()
+        assertTrue("Real emulator launcher list",choices.isNotEmpty())
+        assertEquals(choices.map{it.component}.distinct().size,choices.size)
+        assertTrue(choices.none{it.component.packageName==context.packageName})
+        choices.forEach{target->
+            @Suppress("DEPRECATION")
+            val info=context.packageManager.getActivityInfo(target.component,0)
+            assertTrue(info.exported && info.enabled && info.applicationInfo.enabled)
+        }
+        val gps=DriveWheelCatalog.entries.filter{it.sector==DriveSector.GPS}
+        assertEquals(mapOf("maps" to "com.google.android.apps.maps","waze" to "com.waze","abrp" to "com.iternio.abrpapp"),gps.associate{it.id to it.officialPackage})
+        // For each app actually installed on the current emulator, the exact Android
+        // front door must be exposed by the chooser and must resolve without label guessing.
+        gps.forEach{entry->
+            val intent=context.packageManager.getLaunchIntentForPackage(entry.officialPackage)
+            intent?.component?.let{component->
+                assertEquals(component,apps.resolve(entry)?.component)
+                assertTrue(choices.any{it.component==component})
+            }
+        }
+        val settings=DriveEntry("settings-test","Settings",DriveSector.GPS,"com.android.settings")
+        val settingsIntent=context.packageManager.getLaunchIntentForPackage(settings.officialPackage)
+        assertNotNull("Emulator settings front door",settingsIntent?.component)
+        assertEquals(settingsIntent?.component,apps.resolve(settings)?.component)
+        assertTrue(choices.any{it.component==settingsIntent?.component})
+        val missing=DriveEntry("missing-test","Missing",DriveSector.GPS,"fr.deckandroid.unavailable.testfixture")
+        assertNull(apps.resolve(missing))
+        assertTrue(apps.failureMessage(missing).contains("profil courant"))
+        assertTrue(apps.failureMessage(missing).contains(missing.officialPackage))
+        assertFalse(apps.launch(missing))
+    }
     @Test fun directNavigationEntryAndAccessibleTapWithoutLaunchingMissingApp(){
         val monitor=instrument.addMonitor(DriveWheelActivity::class.java.name,null,false)
         DriveWheelTestHooks.resolve={null}

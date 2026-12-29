@@ -321,7 +321,7 @@ class DriveWheelActivity:ComponentActivity(){
     }
     private fun choose(entry:DriveEntry){
         if(apps.launch(entry)){finish();return}
-        AlertDialog.Builder(this).setTitle(entry.label).setMessage("Cette application n’est pas installée ou son raccourci a changé. Aucun lancement effectué.")
+        AlertDialog.Builder(this).setTitle(entry.label).setMessage(apps.failureMessage(entry)+"\n\nAucun lancement effectué.")
             .setPositiveButton("Associer une application"){_,_->picker(entry.sector,entry)}.setNegativeButton("Annuler",null).show()
     }
     private fun manage(kind:DriveSector){
@@ -340,15 +340,17 @@ class DriveWheelActivity:ComponentActivity(){
     private fun picker(kind:DriveSector,entry:DriveEntry?){
         // A deliberate local choice; never launch a similarly named app automatically.
         val options=apps.choices()
-        if(options.isEmpty()){Toast.makeText(this,"Aucune application accessible sur cet appareil",Toast.LENGTH_LONG).show();return}
+        if(options.isEmpty()){Toast.makeText(this,"Aucun raccourci d’application visible dans ce profil Android.",Toast.LENGTH_LONG).show();return}
         val input=EditText(this).apply{hint="Rechercher une application";setSingleLine(true)}
         val list=ListView(this)
         val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(px(14f),px(4f),px(14f),0)}
-        box.addView(input);box.addView(list,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,px(320f)))
+        box.addView(input)
+        box.addView(TextView(this).apply{text="Applications accessibles dans ce profil Android. Recherche par nom ou identifiant du paquet.";textSize=13f;setPadding(0,px(4f),0,px(4f))})
+        box.addView(list,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,px(320f)))
         var shown=options
         fun update(q:String){shown=options.filter{it.label.contains(q,true)||it.component.packageName.contains(q,true)}
             list.adapter=ArrayAdapter(this,android.R.layout.simple_list_item_1,shown.map{"${it.label}\n${it.component.packageName}"})}
-        val dialog=AlertDialog.Builder(this).setTitle("Choisir une application installée").setView(box).setNegativeButton("Annuler",null).create()
+        val dialog=AlertDialog.Builder(this).setTitle("Choisir une application visible").setView(box).setNegativeButton("Annuler",null).create()
         input.addTextChangedListener(object:android.text.TextWatcher{
             override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
             override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){update(s?.toString().orEmpty())}

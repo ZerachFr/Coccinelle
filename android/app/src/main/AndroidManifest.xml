@@ -1,5 +1,35 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <queries>
+        <!-- Exact packages in the mobility wheel: targeted visibility; no QUERY_ALL_PACKAGES. -->
+        <package android:name="com.google.android.apps.maps" />
+        <package android:name="com.waze" />
+        <package android:name="com.iternio.abrpapp" />
+        <package android:name="com.hyundai.oneapp.eu" />
+        <package android:name="com.kia.oneapp.eu" />
+        <package android:name="net.easypark.android" />
+        <package android:name="com.paybyphone" />
+        <package android:name="com.iemgroup.v2.prestopark" />
+        <package android:name="com.opngo.live" />
+        <package android:name="fr.chargeprice.app" />
+        <package android:name="com.chargemap_beta.android" />
+        <package android:name="com.roole.roolemap" />
+        <package android:name="com.enredats.electromaps" />
+        <package android:name="com.electra.app" />
+        <package android:name="com.atlante.charging" />
+        <package android:name="com.cleevio.ionity.android.app" />
+        <package android:name="com.engie.vianeo" />
+        <package android:name="energy.octopus.electricjuice.android" />
+        <package android:name="es.easycharger.app" />
+        <package android:name="nl.fastned.my" />
+        <package android:name="com.totalenergies.chargeplus" />
+        <package android:name="com.izivia.izivia" />
+        <package android:name="leclerc.siplec.charge_e_lec" />
+        <package android:name="com.evzen.app" />
+        <package android:name="com.sii.asf" />
+        <package android:name="com.macif.mobile.application.android" />
+        <package android:name="com.andcharge" />
+        <package android:name="com.teslamotors.tesla" />
+        <package android:name="com.lidl.eci.lidlplus" />
         <!-- Local launcher chooser, queried only in response to explicit association. -->
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
         <intent>
