@@ -21,6 +21,7 @@ android {
         versionCode = versionCodeValue
         versionName = "0.3.$versionCodeValue"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("boolean", "MUSIC_SHARE_OAUTH_ENABLED", providers.gradleProperty("MUSIC_SHARE_OAUTH_ENABLED").orElse("false").get().toBoolean().toString())
     }
 
     signingConfigs {
@@ -42,7 +43,7 @@ android {
         }
     }
 
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -53,6 +54,7 @@ android {
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.10.00")
     implementation(composeBom)
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     androidTestImplementation(composeBom)
