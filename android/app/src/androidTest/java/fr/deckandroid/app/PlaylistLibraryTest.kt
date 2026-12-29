@@ -50,8 +50,8 @@ class PlaylistLibraryTest {
     @Test fun alphabeticalSortingWorksInLibraryAndDiskChooser() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val original = ByteArrayOutputStream().also { BackupManager.export(context, it) }.toByteArray()
-        val older = Playlist("sort-old", "10S0 Aix", tags = listOf("Souvenirs"))
-        val newer = Playlist("sort-new", "26S2 Japon", tags = listOf("Souvenirs"))
+        val older = Playlist("sort-old", "Aix", tags = listOf("Souvenirs"))
+        val newer = Playlist("sort-new", "Japon", tags = listOf("Souvenirs"))
         fun assertBefore(first: String, second: String) {
             val a = compose.onNodeWithTag("playlist-row-$first").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             val b = compose.onNodeWithTag("playlist-row-$second").assertIsDisplayed().fetchSemanticsNode().boundsInRoot

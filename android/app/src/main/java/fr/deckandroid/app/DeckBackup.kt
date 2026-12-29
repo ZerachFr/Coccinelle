@@ -25,7 +25,8 @@ object DeckBackup {
                     put(JSONObject()
                         .put("id", p.id).put("name", p.name).put("videoId", p.videoId)
                         .put("imagePath", p.imagePath).put("coverBase64", encodeCover(p.imagePath))
-                        .put("addedAt", p.addedAt).put("lastPlayedAt", p.lastPlayedAt).put("plays", p.plays))
+                        .put("addedAt", p.addedAt).put("lastPlayedAt", p.lastPlayedAt).put("plays", p.plays)
+                        .put("familyOverride", familyOverrideKey(p.familyOverride)))
                 }
             })
             .put("destinations", JSONArray().apply {
@@ -71,12 +72,14 @@ object DeckBackup {
             return file.absolutePath
         }
 
+        val existingFamilies = DeckData.playlists(context).associate { it.id to it.familyOverride }
         val playlists = (0 until playlistArray.length()).map { i ->
             val o = playlistArray.getJSONObject(i)
             Playlist(
                 id = o.getString("id"), name = o.getString("name"), videoId = o.optString("videoId"),
                 imagePath = restoredCover(o), addedAt = o.optLong("addedAt"),
-                lastPlayedAt = o.optLong("lastPlayedAt"), plays = o.optInt("plays")
+                lastPlayedAt = o.optLong("lastPlayedAt"), plays = o.optInt("plays"),
+                familyOverride = familyOverrideKey(if (o.has("familyOverride")) o.optString("familyOverride") else existingFamilies[o.getString("id")].orEmpty())
             )
         }
         val destinations = (0 until destinationArray.length()).map { i ->

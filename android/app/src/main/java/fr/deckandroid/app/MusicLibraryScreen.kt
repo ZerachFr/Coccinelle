@@ -32,19 +32,25 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
 @Composable
-private fun PlaylistBrowser(items: List<Playlist>, sort: String, onSort: (String) -> Unit, modifier: Modifier = Modifier, navigation: Boolean = false, showSourceFilter: Boolean = true, row: @Composable (Playlist) -> Unit) {
+private fun PlaylistBrowser(items: List<Playlist>, sort: String, onSort: (String) -> Unit, modifier: Modifier = Modifier, navigation: Boolean = false, showSourceFilter: Boolean = true, showFamilies: Boolean = false, row: @Composable (Playlist) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var untagged by rememberSaveable { mutableStateOf(false) }
     var source by rememberSaveable { mutableStateOf<String?>(null) }
     var sourceExpanded by rememberSaveable { mutableStateOf(false) }
+    var family by rememberSaveable { mutableStateOf("") }
     val tags = remember(items) { items.flatMap { it.tags }.distinctBy(::tagKey).sortedBy(::tagKey) }
-    val filtered = remember(items, query, selected, untagged, sort, source) { filterPlaylists(if (source == null) items else items.filter { it.audioType == source }, query, selected, untagged, sort) }
+    val filtered = remember(items, query, selected, untagged, sort, source, family, showFamilies) {
+        val scope = items.filter { (source == null || it.audioType == source) && (!showFamilies || family.isBlank() || playlistFamily(it).key == family) }
+        filterPlaylists(scope, query, selected, untagged, sort)
+    }
+    val groups = remember(filtered, family, showFamilies) { if (showFamilies) playlistFamilyGroups(filtered, family) else emptyList() }
     val sources = items.map { it.audioType }.distinct().sortedBy(::sourceLabel)
     val labels = if (navigation) mapOf("az" to "A → Z", "za" to "Z → A", "added" to "Ajout récent") else mapOf("recent" to "Dernière écoute", "plays" to "Plus écoutées", "az" to "A → Z", "za" to "Z → A", "added" to "Ajout récent")
     var sorting by remember { mutableStateOf(false) }
     Column(modifier.fillMaxWidth()) {
         OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth().testTag(if (navigation) "destination-search" else "playlist-search"), singleLine = true, placeholder = { Text(if (navigation) "Rechercher nom, adresse ou tag" else "Rechercher titre ou tag") }, trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("×") } })
+        if (showFamilies) FamilyCloud(family) { family = it }
         CompactTagCloud(tags, selected, navigation, onToggle = { tag -> val key = tagKey(tag); untagged = false; selected = if (key in selected) selected - key else selected + key }, leading = {
             CompactChip("Tous", selected.isEmpty() && !untagged && source == null, onClick = { selected = emptySet(); untagged = false; source = null })
             CompactChip("Sans tag", untagged, onClick = { untagged = !untagged; selected = emptySet() })
@@ -55,11 +61,19 @@ private fun PlaylistBrowser(items: List<Playlist>, sort: String, onSort: (String
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("${filtered.size} / ${items.size}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-            if (selected.isNotEmpty() || untagged || source != null || query.isNotBlank()) TextButton(onClick = { selected = emptySet(); untagged = false; source = null; query = "" }) { Text("Effacer", maxLines = 1) }
+            if (selected.isNotEmpty() || untagged || source != null || query.isNotBlank() || family.isNotBlank()) TextButton(onClick = { selected = emptySet(); untagged = false; source = null; family = ""; query = "" }) { Text("Effacer", maxLines = 1) }
             Box { TextButton(onClick = { sorting = true }) { Text(labels[sort] ?: labels.values.first(), maxLines = 1) }; DropdownMenu(expanded = sorting, onDismissRequest = { sorting = false }) { labels.forEach { (key, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { onSort(key); sorting = false }) } } }
         }
         if (filtered.isEmpty()) Text("Aucun résultat", modifier = Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) { items(filtered, key = { it.id }) { row(it) } }
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (showFamilies) groups.forEach { (kind, members) ->
+                item(key = "family-header-${kind.key}") {
+                    Text(kind.label, modifier = Modifier.padding(vertical = 3.dp).testTag("family-heading-${kind.key}"),
+                        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                }
+                items(members, key = { "family-item-${it.id}" }) { row(it) }
+            } else items(filtered, key = { it.id }) { row(it) }
+        }
     }
 }
 
@@ -85,21 +99,42 @@ private fun PlaylistRow(item: Playlist, selected: Boolean = false, onPick: (() -
 }
 
 @Composable
-internal fun MusicLibraryScreen(items: List<Playlist>, sort: String, onSort: (String) -> Unit, onBack: () -> Unit, onAdd: () -> Unit, onEdit: (Playlist) -> Unit, onAssign: (Playlist) -> Unit, onPin: (Playlist) -> Unit, navigation: Boolean = false) {
+internal fun MusicLibraryScreen(items: List<Playlist>, sort: String, onSort: (String) -> Unit, onBack: () -> Unit, onAdd: () -> Unit, onEdit: (Playlist) -> Unit, onAssign: (Playlist) -> Unit, onPin: (Playlist) -> Unit, navigation: Boolean = false, onFamilyChange: ((Playlist, String) -> Unit)? = null) {
     val palette = LocalDeckPalette.current
+    var familyEditor by remember { mutableStateOf<Playlist?>(null) }
     Column(Modifier.fillMaxSize().background(palette.backgroundTop).padding(horizontal = 12.dp, vertical = 6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("‹ Retour", maxLines = 1) }
             Text(if (navigation) "Bibliothèque GPS" else "Bibliothèque musicale", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Button(onClick = onAdd, contentPadding = PaddingValues(horizontal = 10.dp), modifier = Modifier.widthIn(min = 88.dp)) { Text("+ Ajouter", maxLines = 1, softWrap = false) }
         }
-        PlaylistBrowser(items, sort, onSort, Modifier.weight(1f), navigation) { item ->
+        PlaylistBrowser(items, sort, onSort, Modifier.weight(1f), navigation, showFamilies = !navigation) { item ->
             PlaylistRow(item) {
                 var menu by remember { mutableStateOf(false) }
                 TextButton(onClick = { onAssign(item) }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text("Placer", maxLines = 1) }
-                Box { IconButton(onClick = { menu = true }, modifier = Modifier.semantics { contentDescription = "Actions pour ${item.name}" }) { Text("⋮") }; DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) { DropdownMenuItem(text = { Text("Modifier") }, onClick = { menu = false; onEdit(item) }); DropdownMenuItem(text = { Text("Épingler widget 1×1") }, onClick = { menu = false; onPin(item) }) } }
+                Box { IconButton(onClick = { menu = true }, modifier = Modifier.semantics { contentDescription = "Actions pour ${item.name}" }) { Text("⋮") }; DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) { DropdownMenuItem(text = { Text("Modifier") }, onClick = { menu = false; onEdit(item) }); if (!navigation && onFamilyChange != null) DropdownMenuItem(text = { Text("Changer de famille") }, modifier = Modifier.testTag("change-family-${item.id}"), onClick = { menu = false; familyEditor = item }); DropdownMenuItem(text = { Text("Épingler widget 1×1") }, onClick = { menu = false; onPin(item) }) } }
             }
         }
+    }
+    familyEditor?.let { item ->
+        AlertDialog(onDismissRequest = { familyEditor = null },
+            title = { Text("Famille du raccourci") },
+            text = {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    Text(item.name, style = MaterialTheme.typography.titleSmall)
+                    Text("Classement actuel : ${playlistFamily(item).label}", style = MaterialTheme.typography.bodySmall)
+                    val choices = listOf("" to "Automatique") + PlaylistFamily.entries.map { it.key to it.label }
+                    choices.forEach { (key, label) ->
+                        Row(Modifier.fillMaxWidth().testTag("family-set-${key.ifBlank { "auto" }}")
+                            .clickable(role = Role.RadioButton, onClick = { onFamilyChange?.invoke(item, key); familyEditor = null }),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = item.familyOverride == key, onClick = null, modifier = Modifier.padding(12.dp))
+                            Text(label)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { familyEditor = null }) { Text("Fermer") } })
     }
 }
 
@@ -210,6 +245,18 @@ private fun CompactTagCloud(tags: List<String>, selected: Set<String>, navigatio
                 if (!expanded && sorted.size > limit) CompactChip("+${sorted.size-limit}", false, onClick = { expanded = true })
             }
             if (expanded) CompactChip("Réduire", true, onClick = { expanded = false })
+        }
+    }
+}
+
+/** Family choices are a separate filter, not new genre tags. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FamilyCloud(selected: String, onPick: (String) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        CompactChip("Tous types", selected.isBlank(), tag = "family-filter-all", onClick = { onPick("") })
+        PlaylistFamily.entries.forEach { family ->
+            CompactChip(family.label, selected == family.key, tag = "family-filter-${family.key}", onClick = { onPick(family.key) })
         }
     }
 }
