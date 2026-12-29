@@ -8,7 +8,7 @@ internal enum class DriveSector(val key: String, val label: String, val shortLab
     PARKING("parking","Stationnement","Parking","P"),
     FIND("find","Trouver une borne","Bornes","⌕"),
     NETWORKS("networks","Réseaux de recharge","Recharge","⚡︎"),
-    SERVICES("services","Services","Services","✦");
+    SERVICES("services","Autres raccourcis","Autres","✦");
     companion object { fun fromKey(key: String?) = entries.firstOrNull { it.key == key } }
 }
 
@@ -20,11 +20,11 @@ internal data class DriveEntry(val id: String, val label: String, val sector: Dr
 internal object DriveWheelCatalog {
     private fun e(id: String, name: String, sector: DriveSector, pkg: String) = DriveEntry(id,name,sector,pkg)
     val entries = listOf(
-        e("maps","Maps",DriveSector.GPS,"com.google.android.apps.maps"),
+        e("maps","Google Maps",DriveSector.GPS,"com.google.android.apps.maps"),
+        e("waze","Waze",DriveSector.GPS,"com.waze"),
         e("abrp","ABRP",DriveSector.GPS,"com.iternio.abrpapp"),
         e("hyundai","myHyundai",DriveSector.VEHICLES,"com.hyundai.oneapp.eu"),
         e("kia","Kia",DriveSector.VEHICLES,"com.kia.oneapp.eu"),
-        e("tesla","Tesla",DriveSector.VEHICLES,"com.teslamotors.tesla"),
         e("easypark","EasyPark",DriveSector.PARKING,"net.easypark.android"),
         e("paybyphone","PayByPhone",DriveSector.PARKING,"com.paybyphone"),
         e("prestopark","PrestoPark",DriveSector.PARKING,"com.iemgroup.v2.prestopark"),
@@ -44,10 +44,11 @@ internal object DriveWheelCatalog {
         e("izivia","IZIVIA",DriveSector.NETWORKS,"com.izivia.izivia"),
         e("eleclerc","Charge E-Lec",DriveSector.NETWORKS,"leclerc.siplec.charge_e_lec"),
         e("evzen","EVzen Charge",DriveSector.NETWORKS,"com.evzen.app"),
-        e("ulys","Ulys",DriveSector.SERVICES,"com.sii.asf"),
-        e("macif","Macif",DriveSector.SERVICES,"com.macif.mobile.application.android"),
-        e("andcharge","&Charge",DriveSector.SERVICES,"com.andcharge"),
-        e("lidl","Lidl Plus",DriveSector.SERVICES,"com.lidl.eci.lidlplus")
+        e("ulys","Ulys",DriveSector.PARKING,"com.sii.asf"),
+        e("macif","Macif",DriveSector.VEHICLES,"com.macif.mobile.application.android"),
+        e("andcharge","&Charge",DriveSector.FIND,"com.andcharge"),
+        e("tesla","Tesla",DriveSector.NETWORKS,"com.teslamotors.tesla"),
+        e("lidl","Lidl Plus",DriveSector.NETWORKS,"com.lidl.eci.lidlplus")
     )
     fun page(entries: List<DriveEntry>, index: Int): List<DriveEntry> = entries.drop(index.coerceAtLeast(0)*5).take(5)
     fun pageCount(entries: List<DriveEntry>) = max(1,(entries.size+4)/5)
@@ -78,6 +79,17 @@ internal object DriveWheelGeometry {
                 val x=rects[a];val y=rects[b]; x.x < y.x+y.width && y.x < x.x+x.width && x.y < y.y+y.height && y.y < x.y+x.height
             } }) return null
         return WheelPlacement(center,radius,rects)
+    }
+    /** Direction is locked only while the pointer remains outside the center dead zone.
+     * A narrow angular gap prevents accidental selection when crossing sector boundaries. */
+    fun direction(placement:WheelPlacement,x:Float,y:Float,count:Int,dead:Float):Int? {
+        val dx=x-placement.center.x; val dy=y-placement.center.y
+        if(count<1 || hypot(dx,dy)<dead)return null
+        val angle=(Math.toDegrees(atan2(dy.toDouble(),dx.toDouble()))+450.0)%360.0
+        val step=360.0/count
+        val index=(angle/step).roundToInt()%count
+        val delta=abs(((angle-index*step+540.0)%360.0)-180.0)
+        return if(delta<=step/2-3)index else null
     }
     fun hit(placement: WheelPlacement, x:Float,y:Float, moved:Boolean,deadRadius:Float): Int? {
         if (!moved || hypot(x-placement.center.x,y-placement.center.y) <= deadRadius) return null

@@ -135,18 +135,26 @@ class DriveWheelUiTest {
         }
         try{
             ActivityScenario.launch<DriveWheelActivity>(Intent(context,DriveWheelActivity::class.java)).use{scenario->
-                val start=awaitCenter(scenario,"drive_sector_gps");var screenshot:ByteArray?=null
+                val start=awaitCenter(scenario,"drive_center_handle");val gps=awaitCenter(scenario,"drive_sector_gps");val vehicle=awaitCenter(scenario,"drive_sector_vehicles");var screenshot:ByteArray?=null
                 scenario.onActivity{activity->screenshot=preview(activity.findViewById<View>(android.R.id.content))}
                 screenshot?.let{savePreview("coccinelle-drive-wheel",it)}
-                var down=SystemClock.uptimeMillis();pointer(scenario,MotionEvent.ACTION_DOWN,start,down);SystemClock.sleep(2150)
+                var down=SystemClock.uptimeMillis();pointer(scenario,MotionEvent.ACTION_DOWN,start,down);pointer(scenario,MotionEvent.ACTION_MOVE,gps,down);SystemClock.sleep(850)
+                var progressPreview:ByteArray?=null
+                scenario.onActivity{activity->progressPreview=preview(activity.findViewById<View>(android.R.id.content));assertNull(activity.findViewById<View>(android.R.id.content).findViewWithTag<View>("drive_drag_overlay"))}
+                progressPreview?.let{savePreview("coccinelle-drive-progress",it)}
+                pointer(scenario,MotionEvent.ACTION_MOVE,vehicle,down);SystemClock.sleep(1250)
+                scenario.onActivity{activity->assertNull(activity.findViewById<View>(android.R.id.content).findViewWithTag<View>("drive_drag_overlay"))}
+                pointer(scenario,MotionEvent.ACTION_MOVE,start,down);SystemClock.sleep(2150)
+                scenario.onActivity{activity->assertNull(activity.findViewById<View>(android.R.id.content).findViewWithTag<View>("drive_drag_overlay"))}
+                pointer(scenario,MotionEvent.ACTION_MOVE,gps,down);SystemClock.sleep(2150)
                 instrument.waitForIdleSync()
                 awaitCenter(scenario,"drive_drag_choice_maps")
                 var radialPreview:ByteArray?=null
                 scenario.onActivity{activity->radialPreview=preview(activity.findViewById<View>(android.R.id.content))}
                 radialPreview?.let{savePreview("coccinelle-drive-radial",it)}
-                pointer(scenario,MotionEvent.ACTION_UP,start,down);instrument.waitForIdleSync()
+                pointer(scenario,MotionEvent.ACTION_CANCEL,start,down);instrument.waitForIdleSync()
                 assertTrue(launched.isEmpty())
-                down=SystemClock.uptimeMillis();pointer(scenario,MotionEvent.ACTION_DOWN,start,down);SystemClock.sleep(2150)
+                down=SystemClock.uptimeMillis();pointer(scenario,MotionEvent.ACTION_DOWN,start,down);pointer(scenario,MotionEvent.ACTION_MOVE,gps,down);SystemClock.sleep(2150)
                 instrument.waitForIdleSync()
                 val target=awaitCenter(scenario,"drive_drag_choice_maps")
                 pointer(scenario,MotionEvent.ACTION_MOVE,target,down);pointer(scenario,MotionEvent.ACTION_UP,target,down);instrument.waitForIdleSync()
