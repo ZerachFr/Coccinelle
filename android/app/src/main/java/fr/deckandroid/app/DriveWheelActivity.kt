@@ -84,7 +84,7 @@ class DriveWheelActivity:ComponentActivity(){
         panel.addView(wheel,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f))
         controls=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER;setPadding(0,px(3f),0,0)}
         panel.addView(controls,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT))
-        guidance=label("",12f).apply{setTextColor(color(R.color.media_muted));setPadding(px(8f),px(6f),px(8f),px(4f))}
+        guidance=label("",12f).apply{setLines(2);ellipsize=android.text.TextUtils.TruncateAt.END;setTextColor(color(R.color.media_muted));setPadding(px(8f),px(6f),px(8f),px(4f))}
         panel.addView(guidance)
         wheel.addOnLayoutChangeListener{_,left,topEdge,right,bottom,_,_,_,_ ->
             val w=right-left;val h=bottom-topEdge
@@ -142,6 +142,7 @@ class DriveWheelActivity:ComponentActivity(){
                 val handle=center(wheel,placement,"◎","Glisser")
                 handle.tag="drive_center_handle"
                 handle.contentDescription="Glisser depuis le centre pour choisir une direction"
+                handle.isClickable=true
                 installGesture(handle,placement,ring)
             }else grid(tiles)
         }else{
@@ -302,7 +303,8 @@ class DriveWheelActivity:ComponentActivity(){
         hold?.let(handler::removeCallbacks);hold=null;heldView?.isPressed=false;heldView=null
         gestureRing?.let{it.selected=-1;it.progress=0f;it.invalidate()};gestureRing=null;dwellIndex=null;selectedGroup=null
         val layer=overlay;overlay=null;drag=null
-        if(layer!=null&&::wheel.isInitialized){wheel.removeView(layer);guidance.text="Pars du centre, glisse vers un secteur et attends 2 s. Ou touche directement un secteur."}
+        if(layer!=null&&::wheel.isInitialized)wheel.removeView(layer)
+        if(::guidance.isInitialized&&sector==null)guidance.text="Pars du centre, glisse vers un secteur et attends 2 s. Ou touche directement un secteur."
     }
     private fun choose(entry:DriveEntry){
         if(apps.launch(entry)){finish();return}

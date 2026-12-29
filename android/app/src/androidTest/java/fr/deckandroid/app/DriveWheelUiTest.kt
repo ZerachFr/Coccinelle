@@ -155,6 +155,11 @@ class DriveWheelUiTest {
                 pointer(scenario,MotionEvent.ACTION_CANCEL,start,down);instrument.waitForIdleSync()
                 assertTrue(launched.isEmpty())
                 down=SystemClock.uptimeMillis();pointer(scenario,MotionEvent.ACTION_DOWN,start,down);pointer(scenario,MotionEvent.ACTION_MOVE,gps,down);SystemClock.sleep(2150)
+                awaitCenter(scenario,"drive_drag_choice_maps");pointer(scenario,MotionEvent.ACTION_UP,gps,down)
+                awaitCenter(scenario,"drive_app_waze");assertTrue(launched.isEmpty())
+                scenario.onActivity{activity->activity.findViewById<View>(android.R.id.content).findViewWithTag<View>("drive_back").performClick()}
+                awaitCenter(scenario,"drive_center_handle")
+                down=SystemClock.uptimeMillis();pointer(scenario,MotionEvent.ACTION_DOWN,start,down);pointer(scenario,MotionEvent.ACTION_MOVE,gps,down);SystemClock.sleep(2150)
                 instrument.waitForIdleSync()
                 val target=awaitCenter(scenario,"drive_drag_choice_maps")
                 pointer(scenario,MotionEvent.ACTION_MOVE,target,down);pointer(scenario,MotionEvent.ACTION_UP,target,down);instrument.waitForIdleSync()
