@@ -9,22 +9,19 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
-import android.os.SystemClock
-import android.view.View
+import android.view.KeyEvent
 import android.widget.RemoteViews
 import android.widget.Toast
-import android.media.session.MediaController
-import android.service.notification.NotificationListenerService
 
-/** Native third widget; existing Glance music/navigation widget classes remain untouched. */
+/** Lightweight widget. Existing Glance music/navigation widget classes remain untouched. */
 class MediaNowWidgetReceiver : AppWidgetProvider() {
     override fun onEnabled(context: Context) = MediaNowWidget.refresh(context)
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) = MediaNowWidget.refresh(context)
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) =
         MediaNowWidget.refresh(context)
-    override fun onDisabled(context: Context) { MediaWidgetListener.refreshIfConnected() }
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (intent.action == Intent.ACTION_CONFIGURATION_CHANGED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED)
@@ -42,34 +39,17 @@ internal object MediaNowWidget {
         MediaPlayer.AUDIBLE to Triple(R.id.media_audible, R.id.media_audible_icon, R.drawable.media_icon_audible)
     )
 
-    fun ids(context: Context): IntArray = AppWidgetManager.getInstance(context)
-        .getAppWidgetIds(ComponentName(context, MediaNowWidgetReceiver::class.java))
-
-    fun hasWidgets(context: Context) = ids(context).isNotEmpty()
-
     fun refresh(context: Context) {
         val app = context.applicationContext
-        if (!hasWidgets(app)) { MediaWidgetListener.refreshIfConnected(); return }
-        // Render immediately on placement/resize, then let the bound listener maintain progress.
-        renderAll(app)
-        if (!MediaWidgetListener.refreshIfConnected() && MediaWidgetSessions.accessGranted(app)) {
-            runCatching { NotificationListenerService.requestRebind(MediaWidgetSessions.component(app)) }
-        }
-    }
-
-    fun renderAll(context: Context, list: List<MediaController>? = null): MediaWidgetSnapshot? {
-        val ids = ids(context)
-        if (ids.isEmpty()) return null
-        val snapshot = MediaWidgetSessions.buildSnapshot(context, list ?: MediaWidgetSessions.controllers(context))
-        val manager = AppWidgetManager.getInstance(context)
+        val manager = AppWidgetManager.getInstance(app)
+        val ids = manager.getAppWidgetIds(ComponentName(app, MediaNowWidgetReceiver::class.java))
         ids.forEach { id ->
             val options = manager.getAppWidgetOptions(id)
             val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 240)
             val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 160)
             val compact = width < 220 || height < 174
-            runCatching { manager.updateAppWidget(id, views(context, snapshot, compact, height >= 185)) }
+            runCatching { manager.updateAppWidget(id, views(app, compact)) }
         }
-        return snapshot
     }
 
     internal fun intent(context: Context, action: String, playerPackage: String? = null): Intent =
@@ -89,10 +69,9 @@ internal object MediaNowWidget {
         val pack = parts.getOrNull(1)
         return when (action) {
             "settings" -> (action to null).takeIf { pack == null }
-            "app" -> (action to pack).takeIf {
-                MediaPlayer.fromPackage(pack) != null || pack in setOf(MEDIA_HOME_PACKAGE, MEDIA_SHAZAM_PACKAGE)
-            }
-            "open", "back", "toggle", "next" -> (action to pack).takeIf { MediaPlayer.fromPackage(pack) != null }
+            "app" -> (action to pack).takeIf { isMediaShortcut(pack) }
+            // Do not honor old package-scoped pending intents as global commands.
+            "back", "toggle", "next" -> (action to null).takeIf { pack == null }
             else -> null
         }
     }
@@ -112,51 +91,14 @@ internal object MediaNowWidget {
         if (icon == null) views.setImageViewResource(view, fallback) else views.setImageViewBitmap(view, icon)
     }
 
-    private fun control(
-        views: RemoteViews, context: Context, id: Int, action: String, packageName: String,
-        operation: MediaOperation, fallbackIcon: Int, running: Boolean = false
-    ) {
-        val icon = when (operation) {
-            MediaOperation.SEEK_BACK, MediaOperation.REWIND -> R.drawable.media_icon_rewind
-            MediaOperation.SEEK_FORWARD, MediaOperation.FAST_FORWARD -> R.drawable.media_icon_forward
-            MediaOperation.PREVIOUS -> R.drawable.media_icon_previous
-            MediaOperation.NEXT -> R.drawable.media_icon_next
-            MediaOperation.PAUSE -> R.drawable.media_icon_pause
-            MediaOperation.TOGGLE -> if (running) R.drawable.media_icon_pause else R.drawable.media_icon_play
-            MediaOperation.PLAY, MediaOperation.OPEN -> R.drawable.media_icon_play
-            else -> fallbackIcon
-        }
-        val text = when (operation) {
-            MediaOperation.SEEK_BACK -> "Reculer de 15 secondes"
-            MediaOperation.SEEK_FORWARD -> "Avancer de 30 secondes"
-            MediaOperation.REWIND -> "Reculer"
-            MediaOperation.FAST_FORWARD -> "Avancer"
-            MediaOperation.PREVIOUS -> "Précédent"
-            MediaOperation.NEXT -> "Suivant"
-            MediaOperation.PAUSE -> "Pause"
-            MediaOperation.PLAY -> "Reprendre"
-            MediaOperation.TOGGLE -> if (running) "Pause" else "Reprendre"
-            MediaOperation.OPEN -> "Ouvrir le lecteur"
-            else -> "Commande indisponible"
-        }
-        views.setImageViewResource(id, icon)
-        views.setContentDescription(id, text)
-        views.setBoolean(id, "setEnabled", operation != MediaOperation.NONE)
-        views.setInt(id, "setImageAlpha", if (operation == MediaOperation.NONE) 86 else 255)
-        // No transport event on a disabled control.
-        views.setOnClickPendingIntent(id, if (operation != MediaOperation.NONE) pending(context, action, packageName) else null)
-    }
-
-    /** Testable RemoteViews builder, used with synthetic fixtures by the instrumented suite. */
-    internal fun views(context: Context, snapshot: MediaWidgetSnapshot, compact: Boolean, spacious: Boolean = true): RemoteViews {
+    /** Testable static RemoteViews builder. No current source or playback state is implied. */
+    internal fun views(context: Context, compact: Boolean): RemoteViews {
         val views = RemoteViews(context.packageName, if (compact) R.layout.media_widget_compact else R.layout.media_widget)
-        val chosen = snapshot.player ?: MediaWidgetSessions.preferred(context) ?: MediaPlayer.YOUTUBE
         playerIcons.forEach { (player, triple) ->
             val (root, icon, fallback) = triple
             putIcon(views, context, icon, player.packageName, fallback)
             views.setOnClickPendingIntent(root, pending(context, "app", player.packageName))
             views.setContentDescription(root, "Ouvrir ${player.label}")
-            views.setInt(root, "setBackgroundResource", if (snapshot.hasSession && snapshot.player == player) R.drawable.media_chip_selected else R.drawable.media_chip)
         }
         putIcon(views, context, R.id.media_home_icon, MEDIA_HOME_PACKAGE, R.drawable.media_icon_home)
         views.setOnClickPendingIntent(R.id.media_home, pending(context, "app", MEDIA_HOME_PACKAGE))
@@ -164,64 +106,53 @@ internal object MediaNowWidget {
         putIcon(views, context, R.id.media_shazam_icon, MEDIA_SHAZAM_PACKAGE, R.drawable.media_icon_shazam)
         views.setOnClickPendingIntent(R.id.media_shazam, pending(context, "app", MEDIA_SHAZAM_PACKAGE))
         views.setContentDescription(R.id.media_shazam, "Ouvrir Shazam")
-        views.setTextViewText(R.id.media_title, snapshot.title)
-        views.setTextViewText(R.id.media_subtitle, snapshot.subtitle)
-        views.setTextViewText(R.id.media_detail, snapshot.detail)
-        views.setViewVisibility(R.id.media_detail, if (compact || !spacious || snapshot.detail.isBlank()) View.GONE else View.VISIBLE)
-        if (snapshot.cover != null) views.setImageViewBitmap(R.id.media_cover, snapshot.cover)
-        else putIcon(views, context, R.id.media_cover, chosen.packageName, playerIcons.getValue(chosen).third)
-        views.setOnClickPendingIntent(R.id.media_metadata, if (!snapshot.authorized) pending(context, "settings") else pending(context, "open", chosen.packageName))
-        views.setContentDescription(R.id.media_metadata, if (!snapshot.authorized) "Autoriser le widget multimédia" else "Ouvrir ${chosen.label} : ${snapshot.title}")
-        val playback = snapshot.playback
-        val position = playback.positionAt(SystemClock.elapsedRealtime())
-        val progress = if (position >= 0L && playback.duration > 0) ((position.toDouble() / playback.duration) * 1000).toInt().coerceIn(0, 1000) else 0
-        views.setProgressBar(R.id.media_progress, 1000, progress, false)
-        val known = snapshot.hasSession && position >= 0 && playback.duration > 0
-        views.setViewVisibility(R.id.media_progress_row, if (known) View.VISIBLE else View.GONE)
-        views.setTextViewText(R.id.media_elapsed, mediaClock(position))
-        views.setTextViewText(R.id.media_duration, mediaClock(playback.duration))
-        control(views, context, R.id.media_back, "back", chosen.packageName,
-            playback.operation(MediaButton.BACK, chosen.spoken, snapshot.hasSession), if (chosen.spoken) R.drawable.media_icon_rewind else R.drawable.media_icon_previous)
-        control(views, context, R.id.media_toggle, "toggle", chosen.packageName,
-            playback.operation(MediaButton.TOGGLE, chosen.spoken, snapshot.hasSession), R.drawable.media_icon_play, playback.running)
-        control(views, context, R.id.media_next, "next", chosen.packageName,
-            playback.operation(MediaButton.NEXT, chosen.spoken, snapshot.hasSession), if (chosen.spoken) R.drawable.media_icon_forward else R.drawable.media_icon_next)
-        // Without notification access, the central button takes the user to the explicit settings
-        // flow instead of implying a background transport action.
-        if (!snapshot.authorized) {
-            views.setOnClickPendingIntent(R.id.media_toggle, pending(context, "settings"))
-            views.setContentDescription(R.id.media_toggle, "Configurer le widget multimédia")
-        }
+        views.setOnClickPendingIntent(R.id.media_help, pending(context, "settings"))
+        views.setContentDescription(R.id.media_help, "Commandes globales Android. Ouvrir les explications du widget.")
+        views.setOnClickPendingIntent(R.id.media_back, pending(context, "back"))
+        views.setOnClickPendingIntent(R.id.media_toggle, pending(context, "toggle"))
+        views.setOnClickPendingIntent(R.id.media_next, pending(context, "next"))
         return views
+    }
+
+    fun launchApp(context: Context, packageName: String): Boolean {
+        if (!isMediaShortcut(packageName)) return false
+        return runCatching {
+            val launch = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+            context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        }.getOrDefault(false)
+    }
+
+    /** Public Android media-key API. A successful dispatch is not confirmation of playback. */
+    internal fun dispatch(action: String, send: (KeyEvent) -> Unit): Boolean {
+        val key = mediaKeyCode(action) ?: return false
+        return runCatching {
+            send(KeyEvent(KeyEvent.ACTION_DOWN, key))
+            send(KeyEvent(KeyEvent.ACTION_UP, key))
+            true
+        }.getOrDefault(false)
+    }
+
+    fun control(context: Context, action: String): Boolean {
+        val audio = context.getSystemService(AudioManager::class.java) ?: return false
+        return dispatch(action, audio::dispatchMediaKeyEvent)
     }
 }
 
-/** Explicit non-exported trampoline; only known app packages and named actions are accepted. */
+/** Non-exported trampoline, accepting only known app packages and named generic controls. */
 class MediaWidgetActionActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val decoded = MediaNowWidget.decode(intent)
         if (decoded != null) {
             val (action, pack) = decoded
-            val player = MediaPlayer.fromPackage(pack)
-            val openSettings = { startActivity(Intent(this, MediaWidgetSettingsActivity::class.java)); true }
             val success = when (action) {
-                "settings" -> openSettings()
-                "app" -> if (player != null) MediaWidgetSessions.openPlayer(this, player)
-                    else pack != null && MediaWidgetSessions.launchApp(this, pack)
-                "open" -> if (player == null) false else MediaWidgetSessions.openPlayer(this, player)
-                "toggle" -> when {
-                    !MediaWidgetSessions.accessGranted(this) -> openSettings()
-                    player == null -> false
-                    MediaWidgetSessions.forPlayer(this, player)?.let { runCatching { MediaWidgetSessions.playback(it).state != android.media.session.PlaybackState.STATE_NONE }.getOrDefault(false) } != true -> MediaWidgetSessions.openPlayer(this, player)
-                    else -> MediaWidgetSessions.control(this, player, MediaButton.TOGGLE)
-                }
-                "back" -> player != null && MediaWidgetSessions.control(this, player, MediaButton.BACK)
-                "next" -> player != null && MediaWidgetSessions.control(this, player, MediaButton.NEXT)
+                "settings" -> { startActivity(Intent(this, MediaWidgetSettingsActivity::class.java)); true }
+                "app" -> pack != null && MediaNowWidget.launchApp(this, pack)
+                "toggle", "back", "next" -> MediaNowWidget.control(this, action)
                 else -> false
             }
-            if (!success) Toast.makeText(this, "Lecteur ou commande indisponible.", Toast.LENGTH_SHORT).show()
-            MediaNowWidget.refresh(this)
+            if (!success) Toast.makeText(this, "Application ou commande indisponible.", Toast.LENGTH_SHORT).show()
         }
         finish()
     }
