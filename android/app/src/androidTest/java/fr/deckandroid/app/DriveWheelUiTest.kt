@@ -121,10 +121,12 @@ class DriveWheelUiTest {
             }
             throw AssertionError("Wheel target $tag was not laid out and visible")
         }
+        lateinit var active:DriveWheelActivity
         fun pointer(scenario:ActivityScenario<DriveWheelActivity>,action:Int,point:Pair<Float,Float>,down:Long){
             // Exercise the real Activity view hierarchy and OnTouchListener. The emulator's
             // floating taskbar can otherwise intercept Instrumentation's system-wide injection.
-            scenario.onActivity { activity ->
+            instrument.runOnMainSync {
+                val activity=active
                 val origin=IntArray(2);activity.window.decorView.getLocationOnScreen(origin)
                 val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,point.first,point.second,0)
                 event.source=android.view.InputDevice.SOURCE_TOUCHSCREEN
@@ -135,17 +137,17 @@ class DriveWheelUiTest {
         }
         try{
             ActivityScenario.launch<DriveWheelActivity>(Intent(context,DriveWheelActivity::class.java)).use{scenario->
+                scenario.onActivity{active=it}
                 val start=awaitCenter(scenario,"drive_center_handle");val gps=awaitCenter(scenario,"drive_sector_gps");val vehicle=awaitCenter(scenario,"drive_sector_vehicles");var screenshot:ByteArray?=null
                 scenario.onActivity{activity->screenshot=preview(activity.findViewById<View>(android.R.id.content))}
                 screenshot?.let{savePreview("coccinelle-drive-wheel",it)}
                 var down=SystemClock.uptimeMillis();pointer(scenario,MotionEvent.ACTION_DOWN,start,down);pointer(scenario,MotionEvent.ACTION_MOVE,gps,down);SystemClock.sleep(850)
                 var progressPreview:ByteArray?=null
-                scenario.onActivity{activity->progressPreview=preview(activity.findViewById<View>(android.R.id.content));assertNull(activity.findViewById<View>(android.R.id.content).findViewWithTag<View>("drive_drag_overlay"))}
-                progressPreview?.let{savePreview("coccinelle-drive-progress",it)}
+                instrument.runOnMainSync{assertNull(active.findViewById<View>(android.R.id.content).findViewWithTag<View>("drive_drag_overlay"));progressPreview=preview(active.findViewById<View>(android.R.id.content))}
                 pointer(scenario,MotionEvent.ACTION_MOVE,vehicle,down);SystemClock.sleep(1250)
-                scenario.onActivity{activity->assertNull(activity.findViewById<View>(android.R.id.content).findViewWithTag<View>("drive_drag_overlay"))}
-                pointer(scenario,MotionEvent.ACTION_MOVE,start,down);SystemClock.sleep(2150)
-                scenario.onActivity{activity->assertNull(activity.findViewById<View>(android.R.id.content).findViewWithTag<View>("drive_drag_overlay"))}
+                instrument.runOnMainSync{assertNull(active.findViewById<View>(android.R.id.content).findViewWithTag<View>("drive_drag_overlay"))}
+                pointer(scenario,MotionEvent.ACTION_MOVE,start,down);progressPreview?.let{savePreview("coccinelle-drive-progress",it)};SystemClock.sleep(2150)
+                instrument.runOnMainSync{assertNull(active.findViewById<View>(android.R.id.content).findViewWithTag<View>("drive_drag_overlay"))}
                 pointer(scenario,MotionEvent.ACTION_MOVE,gps,down);SystemClock.sleep(2150)
                 instrument.waitForIdleSync()
                 awaitCenter(scenario,"drive_drag_choice_maps")
