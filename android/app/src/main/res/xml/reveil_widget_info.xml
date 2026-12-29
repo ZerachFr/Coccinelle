@@ -1,0 +1,6 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+ android:minWidth="228dp" android:minHeight="165dp" android:minResizeWidth="168dp" android:minResizeHeight="126dp"
+ android:targetCellWidth="4" android:targetCellHeight="3" android:description="@string/widget_reveil_description"
+ android:initialLayout="@layout/reveil_widget" android:previewLayout="@layout/reveil_widget"
+ android:previewImage="@drawable/reveil_icon_sunrise" android:resizeMode="horizontal|vertical"
+ android:widgetCategory="home_screen" android:updatePeriodMillis="0" />

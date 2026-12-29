@@ -1,0 +1,20 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+ android:padding="7dp" android:background="@drawable/media_background">
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:padding="3dp">
+  <LinearLayout android:id="@+id/reveil_header" android:layout_width="0dp" android:layout_height="wrap_content" android:minHeight="44dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical" android:contentDescription="Ouvrir Réveil Courrier sur le site original">
+   <ImageView android:layout_width="28dp" android:layout_height="28dp" android:src="@drawable/reveil_icon_sunrise" android:importantForAccessibility="no"/>
+   <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:layout_marginStart="6dp">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Réveil Courrier ↗" android:textStyle="bold" android:textSize="15sp" android:textColor="@color/media_text" android:maxLines="2" android:ellipsize="end" android:includeFontPadding="false"/>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Courrier international" android:textSize="11sp" android:textColor="@color/media_muted" android:maxLines="2" android:ellipsize="end" android:includeFontPadding="false"/>
+   </LinearLayout>
+  </LinearLayout>
+  <ImageButton android:id="@+id/reveil_refresh" android:layout_width="39dp" android:layout_height="39dp" android:background="@drawable/media_chip_selected" android:src="@drawable/reveil_icon_refresh" android:scaleType="center" android:contentDescription="Actualiser l’édition"/>
+ </LinearLayout>
+ <TextView android:id="@+id/reveil_date" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Date non vérifiée" android:textColor="@color/media_accent" android:textStyle="bold" android:textSize="11sp" android:paddingStart="4dp" android:paddingEnd="4dp" android:maxLines="2"/>
+ <TextView android:id="@+id/reveil_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="En attente de l’édition" android:textColor="@color/media_muted" android:textSize="10sp" android:paddingStart="4dp" android:paddingEnd="4dp" android:maxLines="2"/>
+ <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="4dp" android:background="@drawable/media_card">
+   <ListView android:id="@+id/reveil_list" android:layout_width="match_parent" android:layout_height="match_parent" android:divider="@color/media_outline" android:dividerHeight="1dp" android:padding="4dp" android:scrollbars="vertical" android:clipToPadding="false" android:contentDescription="Sommaire de l’édition"/>
+   <TextView android:id="@+id/reveil_empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="Aucun sommaire vérifié.\nOuvrir la source ↗" android:padding="7dp" android:textSize="12sp" android:textColor="@color/media_text" android:textStyle="bold" android:contentDescription="Aucun sommaire vérifié. Ouvrir Réveil Courrier."/>
+ </FrameLayout>
+</LinearLayout>
