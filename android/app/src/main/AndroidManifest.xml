@@ -47,9 +47,6 @@
             android:theme="@android:style/Theme.NoDisplay" />
         <activity android:name=".MediaWidgetSettingsActivity" android:exported="false" />
         <activity android:name=".MediaWidgetActionActivity" android:exported="false" android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay" />
-        <service android:name=".MediaWidgetListener" android:label="@string/media_listener_name" android:exported="false" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
-        </service>
         <receiver android:name=".MediaNowWidgetReceiver" android:exported="false" android:label="@string/widget_media_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
