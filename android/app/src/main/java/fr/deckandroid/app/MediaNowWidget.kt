@@ -66,8 +66,8 @@ internal object MediaNowWidget {
             val options = manager.getAppWidgetOptions(id)
             val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 240)
             val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 160)
-            val compact = width < 220 || height < 155
-            runCatching { manager.updateAppWidget(id, views(context, snapshot, compact)) }
+            val compact = width < 220 || height < 174
+            runCatching { manager.updateAppWidget(id, views(context, snapshot, compact, height >= 185)) }
         }
         return snapshot
     }
@@ -148,7 +148,7 @@ internal object MediaNowWidget {
     }
 
     /** Testable RemoteViews builder, used with synthetic fixtures by the instrumented suite. */
-    internal fun views(context: Context, snapshot: MediaWidgetSnapshot, compact: Boolean): RemoteViews {
+    internal fun views(context: Context, snapshot: MediaWidgetSnapshot, compact: Boolean, spacious: Boolean = true): RemoteViews {
         val views = RemoteViews(context.packageName, if (compact) R.layout.media_widget_compact else R.layout.media_widget)
         val chosen = snapshot.player ?: MediaWidgetSessions.preferred(context) ?: MediaPlayer.YOUTUBE
         playerIcons.forEach { (player, triple) ->
@@ -167,7 +167,7 @@ internal object MediaNowWidget {
         views.setTextViewText(R.id.media_title, snapshot.title)
         views.setTextViewText(R.id.media_subtitle, snapshot.subtitle)
         views.setTextViewText(R.id.media_detail, snapshot.detail)
-        views.setViewVisibility(R.id.media_detail, if (compact || snapshot.detail.isBlank()) View.GONE else View.VISIBLE)
+        views.setViewVisibility(R.id.media_detail, if (compact || !spacious || snapshot.detail.isBlank()) View.GONE else View.VISIBLE)
         if (snapshot.cover != null) views.setImageViewBitmap(R.id.media_cover, snapshot.cover)
         else putIcon(views, context, R.id.media_cover, chosen.packageName, playerIcons.getValue(chosen).third)
         views.setOnClickPendingIntent(R.id.media_metadata, if (!snapshot.authorized) pending(context, "settings") else pending(context, "open", chosen.packageName))

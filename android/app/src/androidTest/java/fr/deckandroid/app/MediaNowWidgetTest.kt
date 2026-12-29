@@ -3,6 +3,11 @@ package fr.deckandroid.app
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.os.ParcelFileDescriptor
+import java.io.File
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSession
@@ -41,7 +46,12 @@ class MediaNowWidgetTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         instrumentation.runOnMainSync {
-            val cover=Bitmap.createBitmap(32,32,Bitmap.Config.ARGB_8888)
+            val cover=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888)
+            val art=Canvas(cover)
+            art.drawColor(Color.rgb(54,80,113))
+            val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {color=Color.rgb(240,166,90)}
+            art.drawCircle(54f,37f,25f,paint)
+            paint.color=Color.rgb(27,37,75);art.drawRect(10f,53f,86f,76f,paint)
             val snapshot = MediaWidgetSnapshot(MediaPlayer.POCKET,"Épisode fictif","Auteur fictif","Chapitre 2",cover,
                 MediaPlayback(PlaybackState.STATE_PAUSED,PlaybackState.ACTION_PLAY or PlaybackState.ACTION_SEEK_TO,
                     30_000L,120_000L,0L,0f),hasSession=true,authorized=true)
@@ -55,6 +65,20 @@ class MediaNowWidgetTest {
                 assertEquals("Reculer de 15 secondes",root.findViewById<ImageButton>(R.id.media_back).contentDescription)
                 assertEquals("Reprendre",root.findViewById<ImageButton>(R.id.media_toggle).contentDescription)
                 assertEquals("Avancer de 30 secondes",root.findViewById<ImageButton>(R.id.media_next).contentDescription)
+                val density=context.resources.displayMetrics.density
+                val width=((if(compact) 180 else 280)*density).toInt()
+                val height=((if(compact) 126 else 190)*density).toInt()
+                root.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY))
+                root.layout(0,0,width,height)
+                val cell=root.findViewById<View>(R.id.media_metadata)
+                val artView=root.findViewById<View>(R.id.media_cover)
+                assertTrue("The cover fits the card even when resized",artView.height <= cell.height-cell.paddingTop-cell.paddingBottom+1)
+                val image=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
+                root.draw(Canvas(image))
+                val file=File(context.filesDir,"coccinelle-media-${if(compact) "compact" else "full"}.png")
+                file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG,100,it) }
+                ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand("run-as fr.deckandroid.app cat files/${file.name} > /data/local/tmp/${file.name}")).use { it.readBytes() }
+                file.delete();image.recycle()
             }
             val empty = MediaNowWidget.views(context,MediaWidgetSnapshot(null,"Autoriser le widget"),false).apply(context,FrameLayout(context))
             assertEquals("Autoriser le widget",empty.findViewById<TextView>(R.id.media_title).text.toString())
