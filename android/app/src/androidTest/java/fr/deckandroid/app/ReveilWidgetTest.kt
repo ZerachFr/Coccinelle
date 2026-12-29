@@ -1,11 +1,11 @@
 package fr.deckandroid.app
 
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetHostView
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.view.View
-import android.widget.FrameLayout
 import android.widget.ListView
 import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -37,15 +37,23 @@ class ReveilWidgetTest {
         val inst=InstrumentationRegistry.getInstrumentation()
         val c=inst.targetContext
         inst.runOnMainSync {
+            val info=AppWidgetManager.getInstance(c).getInstalledProvidersForPackage(c.packageName,android.os.Process.myUserHandle())
+                .first { it.provider.className==ReveilWidgetReceiver::class.java.name }
+            // Actual launcher host view, without binding a widget id or scheduling any live network request.
+            fun host(state:ReveilStored,today:LocalDate):AppWidgetHostView = AppWidgetHostView(c).apply {
+                setAppWidget(42,info)
+                updateAppWidget(ReveilWidget.views(c,42,state,today))
+            }
             val state=ReveilStored(edition=fixture,status=ReveilStatus.OK)
             for(today in listOf(day, day.plusDays(1))) {
-                val root=ReveilWidget.views(c,42,state,today).apply(c,FrameLayout(c))
+                val root=host(state,today)
                 val label=root.findViewById<TextView>(R.id.reveil_date).text.toString()
                 assertTrue(label.contains("29 décembre 2026"))
                 assertEquals(today!=day,label.startsWith("Dernière connue"))
                 val list=root.findViewById<ListView>(R.id.reveil_list)
                 assertNotNull(list)
                 if(Build.VERSION.SDK_INT>=31) {
+                    assertNotNull("Native collection adapter must attach inside the AppWidgetHostView",list.adapter)
                     assertEquals(6,list.adapter.count)
                     val row=list.adapter.getView(0,null,list)
                     assertEquals("01",row.findViewById<TextView>(R.id.reveil_index).text.toString())
@@ -60,7 +68,7 @@ class ReveilWidgetTest {
                 assertTrue(root.findViewById<View>(R.id.reveil_header).isClickable)
                 assertTrue(root.findViewById<View>(R.id.reveil_refresh).isClickable)
             }
-            val empty=ReveilWidget.views(c,42,ReveilStored(),day).apply(c,FrameLayout(c))
+            val empty=host(ReveilStored(),day)
             assertEquals("Date non vérifiée",empty.findViewById<TextView>(R.id.reveil_date).text.toString())
             assertTrue(empty.findViewById<View>(R.id.reveil_empty).isClickable)
         }
