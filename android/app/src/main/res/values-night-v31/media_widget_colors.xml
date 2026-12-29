@@ -8,4 +8,6 @@
     <color name="media_selected">@android:color/system_accent1_700</color>
     <color name="media_track">@android:color/system_neutral2_600</color>
     <color name="media_outline">@android:color/system_neutral2_700</color>
+    <color name="media_hero_start">@android:color/system_accent2_800</color>
+    <color name="media_hero_end">@android:color/system_accent1_800</color>
 </resources>

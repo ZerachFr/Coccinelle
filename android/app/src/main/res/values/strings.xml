@@ -5,5 +5,5 @@
     <string name="widget_music_description">Accès rapide à tes huit playlists musicales.</string>
     <string name="widget_nav_description">Accès rapide à tes huit destinations GPS.</string>
     <string name="widget_media_name">Coccinelle – Multimédia</string>
-    <string name="widget_media_description">Raccourcis et commandes multimédias globales Android, sans accès aux notifications.</string>
+    <string name="widget_media_description">Sélectionner une application, l’ouvrir et envoyer des commandes multimédias Android, sans accès aux notifications.</string>
 </resources>

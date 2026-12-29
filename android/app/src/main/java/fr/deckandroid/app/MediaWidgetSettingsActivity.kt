@@ -34,14 +34,14 @@ class MediaWidgetSettingsActivity : ComponentActivity() {
                     Column(Modifier.systemBarsPadding().padding(20.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Text("Widget multimédia", style = MaterialTheme.typography.headlineMedium)
-                        Text("Version légère : cinq raccourcis et commandes multimédias globales. Aucun accès aux notifications.")
-                        Text("Android choisit le lecteur qui reçoit les touches précédent, lecture/pause et suivant. Coccinelle ne peut pas identifier ce lecteur, connaître son état, afficher son titre, sa pochette ou sa progression, ni garantir une commande de chapitre ou de saut de durée.")
+                        Text("Version légère : choisis une application en haut du widget, puis touche la carte centrale pour l’ouvrir. Shazam s’ouvre directement. Aucun accès aux notifications.")
+                        Text("Android choisit le lecteur qui reçoit les touches précédent, lecture/pause et suivant, indépendamment de l’application sélectionnée. Coccinelle ne peut pas identifier ce lecteur, connaître son état, afficher son titre, sa pochette ou sa progression, ni garantir une commande de chapitre ou de saut de durée.")
                         OutlinedButton(onClick = {
                             val manager = AppWidgetManager.getInstance(context)
                             if (manager.isRequestPinAppWidgetSupported) manager.requestPinAppWidget(ComponentName(context, MediaNowWidgetReceiver::class.java), null, null)
                             else Toast.makeText(context, "Appui long sur l’écran d’accueil > Widgets > Coccinelle.", Toast.LENGTH_LONG).show()
                         }, modifier = Modifier.fillMaxWidth()) { Text("Ajouter le widget 4 × 3") }
-                        Text("Les raccourcis ouvrent les applications installées. Google Home gère tes appareils. Shazam s’ouvre sans permission microphone dans Coccinelle ; active la reconnaissance au démarrage dans Shazam si tu la souhaites.")
+                        Text("La carte ouvre l’application sélectionnée si elle est installée. Google Home gère tes appareils, ce n’est pas un lecteur. Shazam s’ouvre sans permission microphone dans Coccinelle ; active la reconnaissance au démarrage dans Shazam si tu la souhaites.")
                         Text("Selon le lecteur choisi par Android, les touches peuvent être ignorées (aucun média actif, Cast ou arrêt forcé). Pour démarrer une lecture, utilise d'abord le raccourci de ton lecteur.")
                         TextButton(onClick = { finish() }) { Text("Retour à Coccinelle") }
                     }

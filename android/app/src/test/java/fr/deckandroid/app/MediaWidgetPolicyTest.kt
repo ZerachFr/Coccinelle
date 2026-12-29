@@ -6,9 +6,9 @@ import org.junit.Test
 
 class MediaWidgetPolicyTest {
     @Test fun onlyFiveShortcutPackagesAreAccepted() {
-        assertTrue(isMediaShortcut(MediaPlayer.YOUTUBE.packageName))
-        assertTrue(isMediaShortcut(MediaPlayer.POCKET.packageName))
-        assertTrue(isMediaShortcut(MediaPlayer.AUDIBLE.packageName))
+        assertTrue(isMediaShortcut(MediaShortcut.YOUTUBE.packageName))
+        assertTrue(isMediaShortcut(MediaShortcut.POCKET.packageName))
+        assertTrue(isMediaShortcut(MediaShortcut.AUDIBLE.packageName))
         assertTrue(isMediaShortcut(MEDIA_HOME_PACKAGE))
         assertTrue(isMediaShortcut(MEDIA_SHAZAM_PACKAGE))
         assertFalse(isMediaShortcut("com.example.unlisted"))

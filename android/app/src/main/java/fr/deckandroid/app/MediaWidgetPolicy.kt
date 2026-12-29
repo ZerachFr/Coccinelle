@@ -2,14 +2,15 @@ package fr.deckandroid.app
 
 import android.view.KeyEvent
 
-/** Only these installed applications receive explicit launcher shortcuts. */
-internal enum class MediaPlayer(val packageName: String, val label: String) {
+/** Selectable widget shortcuts; Google Home is a manager, not a player. */
+internal enum class MediaShortcut(val packageName: String, val label: String) {
     YOUTUBE("com.google.android.apps.youtube.music", "YouTube Music"),
     POCKET("au.com.shiftyjelly.pocketcasts", "Pocket Casts"),
-    AUDIBLE("com.audible.application", "Audible");
+    AUDIBLE("com.audible.application", "Audible"),
+    HOME("com.google.android.apps.chromecast.app", "Google Home");
 
     companion object {
-        fun fromPackage(name: String?): MediaPlayer? = entries.firstOrNull { it.packageName == name }
+        fun fromPackage(name: String?): MediaShortcut? = entries.firstOrNull { it.packageName == name }
     }
 }
 
@@ -17,7 +18,7 @@ internal const val MEDIA_HOME_PACKAGE = "com.google.android.apps.chromecast.app"
 internal const val MEDIA_SHAZAM_PACKAGE = "com.shazam.android"
 
 internal fun isMediaShortcut(pack: String?) =
-    MediaPlayer.fromPackage(pack) != null || pack in setOf(MEDIA_HOME_PACKAGE, MEDIA_SHAZAM_PACKAGE)
+    MediaShortcut.fromPackage(pack) != null || pack == MEDIA_SHAZAM_PACKAGE
 
 /** Global media buttons route to the current media-key consumer chosen by Android.
  * No session discovery, metadata, or knowledge of the receiving app. */

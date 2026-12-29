@@ -8,4 +8,6 @@
     <color name="media_selected">#DCD3EF</color>
     <color name="media_track">#CFC8D6</color>
     <color name="media_outline">#C5BFCB</color>
+    <color name="media_hero_start">#E9E1F7</color>
+    <color name="media_hero_end">#DAD1EF</color>
 </resources>
