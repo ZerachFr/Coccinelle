@@ -67,6 +67,39 @@ class ReveilEditionTest {
         assertEquals(0,requests)
         assertTrue(ReveilThumbnail.fetch(imageBase+"photo.jpg"){ReveilThumbnail.Reply(429,null,null,"120")}.limited)
     }
+    @Test fun uniqueLeadBeforeHeadingFromVerifiedSommaireAnchor() {
+        val domain="https://images.courrierinternational.com/"
+        // Synthetic adaptation of publicly visible structure: numbered story containers,
+        // a labelled photo button before H3, and an unrelated illustration after it.
+        val html=(1..6).fold(fixture()) { doc,i ->
+            doc.replace("href=\"#$i\"","href=\"#article-$i\"")
+                .replace("<section id=\"$i\">","<div id=\"article-$i\">")
+                .replace(titles[i-1]+"</h3><p>Texte fictif à ne jamais extraire.</p></section>",
+                    titles[i-1]+"</h3><p>Texte fictif à ne jamais extraire.</p></div>")
+        }
+        fun lead(i:Int,markup:String)=html.replace("<div id=\"article-$i\"><h3>",
+            "<div id=\"article-$i\">$markup<div><h3>")
+            .replace(titles[i-1]+"</h3><p>",titles[i-1]+"</h3></div><p>")
+        val publicLead="<div><button aria-label=\"Photo - Agrandir l’image\"><img alt=\"\" src=\""+domain+"lead.jpg\"></button><span>Crédit fictif</span></div>"
+        val withBody=lead(1,publicLead).replace(titles[0]+"</h3></div><p>",
+            titles[0]+"</h3></div><figure><img alt=\"image secondaire\" src=\""+domain+"body.jpg\"></figure><p>")
+        val parsed=ReveilParser.parse(withBody,REVEIL_URL,today)!!
+        assertEquals(parsed.pageUrl+"#article-1",parsed.headlines.first().url)
+        assertEquals(domain+"lead.jpg",parsed.headlines.first().imageUrl)
+        assertNull(ReveilParser.parse(lead(1,publicLead+publicLead.replace("lead.jpg","second.jpg")),REVEIL_URL,today)!!.headlines.first().imageUrl)
+        assertNull(ReveilParser.parse(lead(1,publicLead.replace("Photo - Agrandir l’image","Ouvrir autre élément")),REVEIL_URL,today)!!.headlines.first().imageUrl)
+        assertNull(ReveilParser.parse(lead(1,publicLead.replace(domain,"https://outside.invalid/")),REVEIL_URL,today)!!.headlines.first().imageUrl)
+        assertNull(ReveilParser.parse(lead(1,publicLead.replace("lead.jpg","lead.jpg?token=private")),REVEIL_URL,today)!!.headlines.first().imageUrl)
+        assertNull(ReveilParser.parse(lead(1,publicLead.replace("<div>","<div hidden>")),REVEIL_URL,today)!!.headlines.first().imageUrl)
+        assertNull(ReveilParser.parse(html.replace(titles[0]+"</h3>",titles[0]+"</h3>"+publicLead),REVEIL_URL,today)!!.headlines.first().imageUrl)
+        // The title and consulted state from the old v123 cache survive a fresh parse.
+        val previous=ReveilParser.parse(html,REVEIL_URL,today)!!
+        val key=previous.headlines.first().key(today)
+        val refreshed=ReveilSchedulePolicy.apply(ReveilStored(edition=previous,consulted=setOf(key)),ReveilOutcome(parsed,ReveilStatus.OK))
+        assertEquals(domain+"lead.jpg",refreshed.edition!!.headlines.first().imageUrl)
+        assertEquals(setOf(key),refreshed.consulted)
+    }
+
     @Test fun consultedStateStaysOnlyForIdenticalTitleAndEdition() {
         val old=ReveilParser.parse(fixture(),REVEIL_URL,today)!!
         val key=old.headlines.first().key(old.date)

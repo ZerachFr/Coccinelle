@@ -142,22 +142,32 @@ internal object ReveilParser {
     }
 
 
-    /** Select only a visible figure or picture associated with this exact heading. Prefer an
-     * actual small srcset rendition when provided, never generate a resized remote URL. */
+    /** Select the unique lead photo before this exact H3, never an illustration from the body
+     * or another story. A publisher-labelled photo button may wrap the image instead of a figure. */
     private fun associatedImage(h:Element,section:Element?,base:String):String? {
-        val figures=mutableListOf<Element>()
-        if(section!=null) {
-            figures += section.select("figure,picture").filter { e ->
-                visible(e) && e.select("img").any(::visible) && e.parents().none { it.tagName()=="aside" }
-            }
+        val images=mutableListOf<Element>()
+        fun editorialPhoto(img:Element):Boolean {
+            if(!visible(img) || img.parents().any { it.tagName()=="aside" }) return false
+            val alt=img.attr("alt")
+            if(alt.contains("logo",true)) return false
+            if(img.parents().any { it.tagName() in setOf("figure","picture") }) return alt.isNotBlank()
+            // Visible lead image exposed by the site's "Photo - Agrandir l’image" control.
+            // Require explicit accessible labelling; arbitrary buttons/icons don't qualify.
+            val labelled=img.parents().firstOrNull { it.tagName()=="button" || it.attr("role")=="button" }
+            val labels=listOf(alt,img.attr("aria-label"),labelled?.attr("aria-label").orEmpty(),labelled?.attr("title").orEmpty())
+            return labelled!=null && labels.any { noAccent(it).replace(Regex("[–—]"),"-") == "photo - agrandir l'image" }
         }
-        // Some editions put the lead figure immediately before the H3, outside <article>.
-        h.previousElementSibling()?.takeIf { it.tagName() in setOf("figure","picture") && visible(it) }?.let(figures::add)
-        // Nested figure/picture duplicates still represent one identical image.
-        val images=figures.flatMap { it.select("img").filter(::visible) }.distinct()
-            .filter { it.attr("alt").isNotBlank() && !it.attr("alt").contains("logo",true) }
-        if(images.size!=1) return null
-        val img=images.single()
+        if(section!=null) {
+            // Document order is intentional: photos/embeds after the title are body content.
+            images += section.getAllElements().takeWhile { it!==h }.filter { it.tagName()=="img" && editorialPhoto(it) }
+        } else {
+            // Outside an article wrapper, only an immediately preceding figure is safe.
+            h.previousElementSibling()?.takeIf { it.tagName() in setOf("figure","picture") && visible(it) }
+                ?.select("img")?.filter(::editorialPhoto)?.let(images::addAll)
+        }
+        val candidates=images.distinct()
+        if(candidates.size!=1) return null
+        val img=candidates.single()
         val srcsets=(listOf(img.attr("srcset"))+img.parents().firstOrNull { it.tagName()=="picture" }
             ?.select("source[srcset]")?.map { it.attr("srcset") }.orEmpty())
         val variants=srcsets.flatMap { it.split(',') }.mapNotNull { item ->
@@ -225,7 +235,17 @@ internal object ReveilParser {
             val h=headings.first { key(it.first)==key(title) }.second
             // The nearest article/section container must identify this single sommaire heading.
             // Never choose a link or image out of a different story, promo or related article.
-            val section=h.parents().firstOrNull { candidate ->
+            // Prefer the actual same-edition sommaire anchor's enclosing story (article-N).
+            // This identifies a div wrapper even when its lead photo is a button preceding
+            // the nested heading rather than a conventional figure.
+            val anchoredSection=ReveilLinks.anchor(anchor.attr("href"),effective)?.let { (url,id) ->
+                val candidate=doc.getElementById(id)
+                if(id.matches(Regex("article-[1-9][0-9]*")) &&
+                    (url==effective || url==page || ReveilLinks.dateOfEdition(url)==date) &&
+                    candidate!=null && visible(candidate) && h.parents().any { it===candidate } &&
+                    candidate.select("h3").filter(::visible).let { it.size==1 && it.single()===h }) candidate else null
+            }
+            val section=anchoredSection ?: h.parents().firstOrNull { candidate ->
                 candidate.tagName() in setOf("article","section","div") &&
                     candidate.select("h3").filter(::visible).let { hs -> hs.size==1 && hs.single()===h } &&
                     (candidate.tagName() in setOf("article","section") ||
