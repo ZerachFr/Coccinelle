@@ -150,13 +150,17 @@ class DriveWheelUiTest {
                 val start=awaitCenter(scenario,"drive_center_handle");val gps=awaitCenter(scenario,"drive_sector_gps");val vehicle=awaitCenter(scenario,"drive_sector_vehicles")
                 capture(scenario,"coccinelle-v126-annulus")
                 // Switch and re-center before dwell; no category selection.
-                var down=SystemClock.uptimeMillis();pointer(MotionEvent.ACTION_DOWN,start,down);pointer(MotionEvent.ACTION_MOVE,gps,down);SystemClock.sleep(250)
-                capture(scenario,"coccinelle-v126-progress")
-                pointer(MotionEvent.ACTION_MOVE,vehicle,down);SystemClock.sleep(350)
+                var down=SystemClock.uptimeMillis();pointer(MotionEvent.ACTION_DOWN,start,down);pointer(MotionEvent.ACTION_MOVE,gps,down);SystemClock.sleep(150)
+                // ActivityScenario.onActivity waits for idleness; a continuously scheduled
+                // progress animation would finish the 700 ms dwell before the capture returns.
+                var progressBytes:ByteArray?=null
+                instrument.runOnMainSync { progressBytes=preview(active.findViewById<View>(android.R.id.content)) }
+                pointer(MotionEvent.ACTION_MOVE,vehicle,down);SystemClock.sleep(250)
                 assertCategory("drive_sector_gps")
                 pointer(MotionEvent.ACTION_MOVE,start,down);SystemClock.sleep(800)
                 assertCategory("drive_sector_gps")
                 pointer(MotionEvent.ACTION_CANCEL,start,down)
+                progressBytes?.let{savePreview("coccinelle-v126-progress",it)}
                 // Tap near the outside edge of the GPS wedge, beyond its rectangular icon/label.
                 var edge= gps
                 scenario.onActivity{activity->
