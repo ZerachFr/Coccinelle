@@ -122,7 +122,9 @@ class MediaNowWidgetTest {
             val operation=state.operation(MediaButton.NEXT,true)
             assertTrue(MediaWidgetSessions.sendOperation(controller,operation,state,now))
             assertTrue(seeked.await(3,TimeUnit.SECONDS))
-            assertEquals(60_500L,sought)
+            // Android can extrapolate position when MediaController queries the session.
+            // Compare against the actual snapshot used to dispatch, not the creation timestamp.
+            assertEquals(state.seekTarget(operation,now),sought)
         } finally { session.release() }
     }
 }
