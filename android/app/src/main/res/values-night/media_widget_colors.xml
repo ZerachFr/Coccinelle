@@ -1,0 +1,11 @@
+<resources>
+    <color name="media_surface">#24212B</color>
+    <color name="media_panel">#322E3A</color>
+    <color name="media_text">#F2EEF5</color>
+    <color name="media_muted">#C8C0D0</color>
+    <color name="media_accent">#D1BDFA</color>
+    <color name="media_on_accent">#30204E</color>
+    <color name="media_selected">#49405F</color>
+    <color name="media_track">#595260</color>
+    <color name="media_outline">#504957</color>
+</resources>

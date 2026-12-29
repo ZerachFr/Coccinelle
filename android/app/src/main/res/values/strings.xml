@@ -4,4 +4,7 @@
     <string name="widget_nav_name">Coccinelle – Navigation</string>
     <string name="widget_music_description">Accès rapide à tes huit playlists musicales.</string>
     <string name="widget_nav_description">Accès rapide à tes huit destinations GPS.</string>
+    <string name="widget_media_name">Coccinelle – En cours</string>
+    <string name="widget_media_description">Lecteurs favoris, média en cours et commandes locales.</string>
+    <string name="media_listener_name">Coccinelle – Lecteur multimédia</string>
 </resources>

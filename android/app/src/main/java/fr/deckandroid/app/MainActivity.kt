@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
     private var widgetRequest by mutableStateOf<Pair<String, Long>?>(null)
     private var requestSequence = 0L
     private var resumeSignal by mutableStateOf(0L)
-    override fun onResume() { super.onResume(); resumeSignal++ }
+    override fun onResume() { super.onResume(); resumeSignal++; MediaNowWidget.refresh(this) }
     private fun acceptWidgetRequest(intent: Intent) {
         intent.requestedDeckPage()?.let { mode ->
             DeckData.setLastPage(this, mode)
@@ -233,6 +233,7 @@ fun DeckApp(widgetRequest: Pair<String, Long>? = null, resumeSignal: Long = 0L) 
                         DropdownMenuItem(text = { Text("Sauvegarder") }, onClick = { showSettings = false; exportBackup.launch("coccinelle-backup.zip") })
                         DropdownMenuItem(text = { Text("Restaurer") }, onClick = { showSettings = false; importBackup.launch(arrayOf("application/zip", "application/octet-stream", "application/json", "text/json", "text/plain")) })
                         DropdownMenuItem(text = { Text("Carnet d’améliorations") }, onClick = { showSettings = false; showNotebook = true })
+                        DropdownMenuItem(text = { Text("Widget multimédia") }, onClick = { showSettings = false; context.startActivity(Intent(context, MediaWidgetSettingsActivity::class.java)) })
                     }
                 }
             }

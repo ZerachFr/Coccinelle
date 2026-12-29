@@ -1,0 +1,61 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+ android:padding="4dp" android:background="@drawable/media_background">
+ <LinearLayout android:layout_width="match_parent" android:layout_height="36dp" android:orientation="horizontal" android:gravity="center" >
+<LinearLayout android:id="@+id/media_youtube" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:orientation="vertical" android:gravity="center" android:background="@drawable/media_chip" android:padding="2dp">
+  <ImageView android:id="@+id/media_youtube_icon" android:layout_width="23dp" android:layout_height="23dp" android:scaleType="fitCenter" android:src="@drawable/media_icon_youtube" android:importantForAccessibility="no"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:singleLine="true" android:ellipsize="end" android:text="YT Music" android:textSize="9sp" android:textColor="@color/media_text" android:visibility="gone"/>
+ </LinearLayout>
+<LinearLayout android:id="@+id/media_pocket" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:orientation="vertical" android:gravity="center" android:background="@drawable/media_chip" android:padding="2dp">
+  <ImageView android:id="@+id/media_pocket_icon" android:layout_width="23dp" android:layout_height="23dp" android:scaleType="fitCenter" android:src="@drawable/media_icon_pocket" android:importantForAccessibility="no"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:singleLine="true" android:ellipsize="end" android:text="Pocket Casts" android:textSize="9sp" android:textColor="@color/media_text" android:visibility="gone"/>
+ </LinearLayout>
+<LinearLayout android:id="@+id/media_audible" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:orientation="vertical" android:gravity="center" android:background="@drawable/media_chip" android:padding="2dp">
+  <ImageView android:id="@+id/media_audible_icon" android:layout_width="23dp" android:layout_height="23dp" android:scaleType="fitCenter" android:src="@drawable/media_icon_audible" android:importantForAccessibility="no"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:singleLine="true" android:ellipsize="end" android:text="Audible" android:textSize="9sp" android:textColor="@color/media_text" android:visibility="gone"/>
+ </LinearLayout>
+<LinearLayout android:id="@+id/media_home" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="0dp" android:orientation="vertical" android:gravity="center" android:background="@drawable/media_chip" android:padding="2dp">
+  <ImageView android:id="@+id/media_home_icon" android:layout_width="23dp" android:layout_height="23dp" android:scaleType="fitCenter" android:src="@drawable/media_icon_home" android:importantForAccessibility="no"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:singleLine="true" android:ellipsize="end" android:text="Home" android:textSize="9sp" android:textColor="@color/media_text" android:visibility="gone"/>
+ </LinearLayout>
+</LinearLayout>
+ <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="2dp"
+  android:gravity="center_vertical" android:orientation="horizontal">
+  <LinearLayout android:id="@+id/media_metadata" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+    android:gravity="center_vertical" android:orientation="horizontal" android:padding="4dp" android:background="@drawable/media_card">
+    <ImageView android:id="@+id/media_cover" android:layout_width="37dp" android:layout_height="37dp"
+      android:src="@drawable/media_icon_youtube" android:scaleType="centerCrop" android:importantForAccessibility="no"/>
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical"
+      android:layout_marginStart="6dp">
+      <TextView android:id="@+id/media_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Aucun média en cours" android:textSize="13sp" android:textStyle="bold"
+        android:textColor="@color/media_text" android:maxLines="1" android:ellipsize="end"/>
+      <TextView android:id="@+id/media_subtitle" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Choisis ton lecteur" android:textSize="10sp" android:textColor="@color/media_muted" android:singleLine="true" android:ellipsize="end"/>
+      <TextView android:id="@+id/media_detail" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textSize="10sp" android:textColor="@color/media_muted" android:singleLine="true" android:ellipsize="end" android:visibility="gone"/>
+    </LinearLayout>
+  </LinearLayout>
+  <LinearLayout android:id="@+id/media_shazam" android:layout_width="40dp" android:layout_height="match_parent" android:layout_marginStart="4dp"
+    android:orientation="vertical" android:gravity="center" android:background="@drawable/media_chip" android:padding="3dp">
+    <ImageView android:id="@+id/media_shazam_icon" android:layout_width="26dp" android:layout_height="26dp"
+      android:src="@drawable/media_icon_shazam" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Shazam" android:textSize="9sp" android:gravity="center"
+      android:singleLine="true" android:ellipsize="end" android:textColor="@color/media_text" android:visibility="gone"/>
+  </LinearLayout>
+ </LinearLayout>
+ <LinearLayout android:id="@+id/media_progress_row" android:layout_width="match_parent" android:layout_height="15dp" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="2dp">
+  <TextView android:id="@+id/media_elapsed" android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:text="0:00" android:textSize="10sp" android:textColor="@color/media_muted" />
+  <ProgressBar android:id="@+id/media_progress" android:layout_width="0dp" android:layout_height="8dp" android:layout_weight="1" android:layout_marginStart="5dp" android:layout_marginEnd="5dp"
+   style="?android:attr/progressBarStyleHorizontal" android:max="1000" android:progress="0" android:progressTint="@color/media_accent" android:progressBackgroundTint="@color/media_track" android:indeterminate="false"/>
+  <TextView android:id="@+id/media_duration" android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:text="–:––" android:textSize="10sp" android:textColor="@color/media_muted" />
+ </LinearLayout>
+ <LinearLayout android:layout_width="match_parent" android:layout_height="34dp" android:orientation="horizontal" android:gravity="center" android:layout_marginTop="2dp">
+  <ImageButton android:id="@+id/media_back" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="6dp"
+    android:background="@drawable/media_control_plain" android:src="@drawable/media_icon_previous" android:scaleType="center" android:contentDescription="Précédent"/>
+  <ImageButton android:id="@+id/media_toggle" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.25"
+    android:background="@drawable/media_control" android:src="@drawable/media_icon_play" android:scaleType="center" android:contentDescription="Reprendre"/>
+  <ImageButton android:id="@+id/media_next" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="6dp"
+    android:background="@drawable/media_control_plain" android:src="@drawable/media_icon_next" android:scaleType="center" android:contentDescription="Suivant"/>
+ </LinearLayout>
+</LinearLayout>
