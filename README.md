@@ -73,8 +73,8 @@ Pocket Casts : Coccinelle ouvre son application puis lui envoie sa [commande de 
 
 ## Widget multimédia (version légère)
 
-Troisième widget Android 4 × 3, redimensionnable, teinte du système (Material You dès Android 12). Les raccourcis ouvrent YouTube Music, Pocket Casts, Audible, Google Home et Shazam, sans autorisation d'accès aux notifications ni microphone.
+Troisième widget Android 4 × 3, redimensionnable, teinte du système (Material You dès Android 12). Les quatre pastilles sélectionnent YouTube Music, Pocket Casts, Audible ou Google Home sans les ouvrir ; la carte centrale affiche l'icône et le nom de l'application choisie, puis l'ouvre si on la touche. Chaque widget garde sa sélection indépendamment des autres. Google Home est un gestionnaire d'appareils, Shazam s'ouvre directement. Aucun accès aux notifications ni microphone.
 
-Les boutons précédent, lecture/pause et suivant envoient les touches multimédias publiques d'Android, comme une télécommande. Android détermine leur destinataire, qui peut être un autre lecteur ; Coccinelle ignore quelle application et quel média sont actifs. Pas de titre, pochette, progression ni garantie de saut de durée ou de chapitre. Le lecteur peut ignorer les touches, notamment en absence de session, Cast ou arrêt forcé.
+Les boutons précédent, lecture/pause et suivant envoient les touches multimédias publiques d'Android, comme une télécommande. Android détermine leur destinataire indépendamment de la pastille sélectionnée ; Coccinelle ignore quelle application et quel média sont actifs. Pas de titre, pochette, progression ni garantie de saut de durée ou de chapitre. Le lecteur peut ignorer les touches, notamment en absence de session, Cast ou arrêt forcé.
 
 Ajouter depuis Réglages Coccinelle → Widget multimédia ou par appui long sur l'écran d'accueil. Les autres widgets, playlists, destinations, sauvegardes et réglages restent inchangés. Le widget complet (lecture de MediaSession après consentement) reste dans l'historique signé 0.3.118, non distribué tant que son examen Play Protect est en cours.

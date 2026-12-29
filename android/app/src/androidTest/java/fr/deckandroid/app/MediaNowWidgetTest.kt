@@ -1,6 +1,9 @@
 package fr.deckandroid.app
 
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetHost
+import android.content.ComponentName
+import android.os.SystemClock
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -38,18 +41,18 @@ class MediaNowWidgetTest {
         assertTrue(info.requestedPermissions.orEmpty().none { it in restricted })
         assertTrue(info.services.orEmpty().none { it.permission in restricted || it.name.contains("MediaWidgetListener") })
     }
-    @Test fun actualRemoteViewsInflateWithHonestStaticLabelsAndFiveShortcuts() {
+    @Test fun actualRemoteViewsInflateWithSelectedApplicationAndGlobalControls() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         instrumentation.runOnMainSync {
             listOf(false, true).forEach { compact ->
-                val root = MediaNowWidget.views(context, compact).apply(context, FrameLayout(context))
-                assertEquals("Commandes Android", root.findViewById<TextView>(R.id.media_title).text.toString())
-                assertEquals("Lecteur choisi par Android", root.findViewById<TextView>(R.id.media_subtitle).text.toString())
-                assertEquals("Ouvrir YouTube Music", root.findViewById<View>(R.id.media_youtube).contentDescription)
-                assertEquals("Ouvrir Pocket Casts", root.findViewById<View>(R.id.media_pocket).contentDescription)
-                assertEquals("Ouvrir Audible", root.findViewById<View>(R.id.media_audible).contentDescription)
-                assertEquals("Ouvrir Google Home", root.findViewById<View>(R.id.media_home).contentDescription)
+                val root = MediaNowWidget.views(context, -1, compact).apply(context, FrameLayout(context))
+                assertEquals("YouTube Music", root.findViewById<TextView>(R.id.media_title).text.toString())
+                assertEquals("Ouvrir l’application", root.findViewById<TextView>(R.id.media_subtitle).text.toString())
+                assertEquals("YouTube Music, sélectionné", root.findViewById<View>(R.id.media_youtube).contentDescription)
+                assertEquals("Sélectionner Pocket Casts", root.findViewById<View>(R.id.media_pocket).contentDescription)
+                assertEquals("Sélectionner Audible", root.findViewById<View>(R.id.media_audible).contentDescription)
+                assertEquals("Sélectionner Google Home", root.findViewById<View>(R.id.media_home).contentDescription)
                 assertEquals("Ouvrir Shazam", root.findViewById<View>(R.id.media_shazam).contentDescription)
                 assertEquals("Précédent (lecteur choisi par Android)", root.findViewById<ImageButton>(R.id.media_back).contentDescription)
                 assertEquals("Lecture / pause (lecteur choisi par Android)", root.findViewById<ImageButton>(R.id.media_toggle).contentDescription)
@@ -62,18 +65,86 @@ class MediaNowWidgetTest {
                 val height = ((if(compact) 126 else 190) * density).toInt()
                 root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
                 root.layout(0,0,width,height)
-                assertTrue(root.findViewById<View>(R.id.media_help).height > 0)
+                assertTrue(root.findViewById<View>(R.id.media_card).height > 0)
+                assertTrue(root.findViewById<View>(R.id.media_app_icon).height <= root.findViewById<View>(R.id.media_card).height)
+                assertEquals("Commandes : lecteur choisi par Android", root.findViewById<TextView>(R.id.media_routing_label).text.toString())
+                assertTrue(root.findViewById<View>(R.id.media_routing_label).height > 0)
+                assertTrue(root.findViewById<View>(R.id.media_card).isClickable)
             }
         }
-        assertEquals("app" to MediaPlayer.AUDIBLE.packageName, MediaNowWidget.decode(MediaNowWidget.intent(context,"app",MediaPlayer.AUDIBLE.packageName)))
+        assertEquals("app" to MediaShortcut.AUDIBLE.packageName, MediaNowWidget.decode(MediaNowWidget.intent(context,"app",MediaShortcut.AUDIBLE.packageName)))
         assertEquals("app" to MEDIA_HOME_PACKAGE, MediaNowWidget.decode(MediaNowWidget.intent(context,"app",MEDIA_HOME_PACKAGE)))
         assertEquals("app" to MEDIA_SHAZAM_PACKAGE, MediaNowWidget.decode(MediaNowWidget.intent(context,"app",MEDIA_SHAZAM_PACKAGE)))
         assertEquals("toggle" to null, MediaNowWidget.decode(MediaNowWidget.intent(context,"toggle")))
         assertNull(MediaNowWidget.decode(MediaNowWidget.intent(context,"next","com.example.unlisted")))
         // Old scoped controls from full version must never unexpectedly send global buttons.
-        assertNull(MediaNowWidget.decode(MediaNowWidget.intent(context,"toggle",MediaPlayer.YOUTUBE.packageName)))
-        assertNull(MediaNowWidget.decode(MediaNowWidget.intent(context,"open",MediaPlayer.AUDIBLE.packageName)))
+        assertNull(MediaNowWidget.decode(MediaNowWidget.intent(context,"toggle",MediaShortcut.YOUTUBE.packageName)))
+        assertNull(MediaNowWidget.decode(MediaNowWidget.intent(context,"open",MediaShortcut.AUDIBLE.packageName)))
         assertNull(MediaNowWidget.decode(Intent(MediaNowWidget.intent(context,"toggle")).setData(Uri.parse("https://example.com/"))))
+    }
+
+    /** Bind two actual widgets in the isolated emulator host. Touch a pill via RemoteViews;
+     * its immutable broadcast changes just one host id and never starts the action activity. */
+    @Test fun widgetSelectionsAreIndependentAndPillsDoNotLaunchApps() {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val context = instrument.targetContext
+        val host = AppWidgetHost(context, 74131)
+        val manager = AppWidgetManager.getInstance(context)
+        val provider = ComponentName(context, MediaNowWidgetReceiver::class.java)
+        val first = host.allocateAppWidgetId()
+        val second = host.allocateAppWidgetId()
+        val monitor = instrument.addMonitor(MediaWidgetActionActivity::class.java.name, null, false)
+        try {
+            instrument.uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.BIND_APPWIDGET)
+            try {
+                assertTrue(manager.bindAppWidgetIdIfAllowed(first, provider))
+                assertTrue(manager.bindAppWidgetIdIfAllowed(second, provider))
+            } finally { instrument.uiAutomation.dropShellPermissionIdentity() }
+            assertEquals(MediaShortcut.YOUTUBE, MediaNowWidget.selected(context, first))
+            assertEquals(MediaShortcut.YOUTUBE, MediaNowWidget.selected(context, second))
+
+            fun click(id: Int, viewId: Int, expected: MediaShortcut) {
+                instrument.runOnMainSync {
+                    val root = MediaNowWidget.views(context, id, false).apply(context, FrameLayout(context))
+                    assertTrue(root.findViewById<View>(viewId).performClick())
+                }
+                val end = SystemClock.elapsedRealtime() + 5000
+                while (MediaNowWidget.selected(context,id) != expected && SystemClock.elapsedRealtime() < end)
+                    Thread.sleep(30)
+                assertEquals(expected, MediaNowWidget.selected(context,id))
+                instrument.waitForIdleSync()
+                assertEquals(0, monitor.hits)
+            }
+
+            click(first, R.id.media_pocket, MediaShortcut.POCKET)
+            assertEquals(MediaShortcut.YOUTUBE, MediaNowWidget.selected(context, second))
+            click(second, R.id.media_audible, MediaShortcut.AUDIBLE)
+            assertEquals(MediaShortcut.POCKET, MediaNowWidget.selected(context, first))
+            MediaNowWidget.refresh(context)
+            assertEquals("app" to MediaShortcut.POCKET.packageName, MediaNowWidget.decode(MediaNowWidget.cardIntent(context,first)))
+            assertEquals("app" to MediaShortcut.AUDIBLE.packageName, MediaNowWidget.decode(MediaNowWidget.cardIntent(context,second)))
+            click(first, R.id.media_home, MediaShortcut.HOME)
+            assertEquals("app" to MEDIA_HOME_PACKAGE, MediaNowWidget.decode(MediaNowWidget.cardIntent(context,first)))
+            instrument.runOnMainSync {
+                val root = MediaNowWidget.views(context, first, false).apply(context,FrameLayout(context))
+                assertEquals("Google Home", root.findViewById<TextView>(R.id.media_title).text.toString())
+                assertEquals("Ouvrir · gestion des appareils", root.findViewById<TextView>(R.id.media_subtitle).text.toString())
+                assertEquals("Google Home, sélectionné", root.findViewById<View>(R.id.media_home).contentDescription)
+                assertEquals("Ouvrir Google Home", root.findViewById<View>(R.id.media_card).contentDescription)
+            }
+            val selection = MediaNowWidget.selectionIntent(context, first, MediaShortcut.AUDIBLE)
+            assertEquals(first to MediaShortcut.AUDIBLE, MediaNowWidget.decodeSelection(selection))
+            assertNull(MediaNowWidget.decodeSelection(Intent(selection).setData(Uri.parse("coccinelle://media-widget/select/$first/com.shazam.android"))))
+            assertFalse(MediaNowWidget.handleSelection(context,MediaNowWidget.selectionIntent(context, Int.MAX_VALUE, MediaShortcut.YOUTUBE)))
+            assertEquals(MediaShortcut.HOME, MediaNowWidget.selected(context,first))
+            assertEquals(MediaShortcut.AUDIBLE, MediaNowWidget.selected(context,second))
+        } finally {
+            instrument.removeMonitor(monitor)
+            host.deleteAppWidgetId(first)
+            host.deleteAppWidgetId(second)
+            host.deleteHost()
+            MediaNowWidget.forget(context, intArrayOf(first,second))
+        }
     }
 
     /** Exercise exact Android KeyEvent sequence without controlling any existing player or playing music. */

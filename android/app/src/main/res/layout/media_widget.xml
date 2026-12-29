@@ -21,15 +21,16 @@
 </LinearLayout>
  <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="3dp"
   android:gravity="center_vertical" android:orientation="horizontal">
-  <LinearLayout android:id="@+id/media_help" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+  <LinearLayout android:id="@+id/media_card" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
     android:gravity="center_vertical" android:orientation="horizontal" android:padding="3dp" android:background="@drawable/media_card">
+    <ImageView android:id="@+id/media_app_icon" android:layout_width="44dp" android:layout_height="44dp" android:src="@drawable/media_icon_youtube" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
     <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical"
       android:padding="4dp">
       <TextView android:id="@+id/media_title" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="Commandes Android" android:textSize="14sp" android:includeFontPadding="false" android:textStyle="bold"
+        android:text="YouTube Music" android:textSize="14sp" android:includeFontPadding="false" android:textStyle="bold"
         android:textColor="@color/media_text" android:maxLines="2" android:ellipsize="end"/>
       <TextView android:id="@+id/media_subtitle" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="Lecteur choisi par Android" android:textSize="11sp" android:includeFontPadding="false" android:textColor="@color/media_muted" android:singleLine="true" android:ellipsize="end"/>
+        android:text="Ouvrir l’application" android:textSize="11sp" android:includeFontPadding="false" android:textColor="@color/media_muted" android:singleLine="true" android:ellipsize="end"/>
     </LinearLayout>
   </LinearLayout>
   <LinearLayout android:id="@+id/media_shazam" android:layout_width="47dp" android:layout_height="match_parent" android:layout_marginStart="4dp"
@@ -40,6 +41,7 @@
       android:singleLine="true" android:ellipsize="end" android:textColor="@color/media_text" android:visibility="visible"/>
   </LinearLayout>
  </LinearLayout>
+ <TextView android:id="@+id/media_routing_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:gravity="center" android:includeFontPadding="false" android:maxLines="2" android:text="Commandes : lecteur choisi par Android" android:textSize="10sp" android:textColor="@color/media_muted" android:contentDescription="Les commandes visent le lecteur choisi par Android, pas l’application sélectionnée." />
  <LinearLayout android:layout_width="match_parent" android:layout_height="38dp" android:orientation="horizontal" android:gravity="center" android:layout_marginTop="3dp">
   <ImageButton android:id="@+id/media_back" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="6dp"
     android:background="@drawable/media_control_plain" android:src="@drawable/media_icon_previous" android:scaleType="center" android:contentDescription="Précédent (lecteur choisi par Android)"/>
