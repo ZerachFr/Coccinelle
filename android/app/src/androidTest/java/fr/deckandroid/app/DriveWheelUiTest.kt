@@ -109,7 +109,21 @@ class DriveWheelUiTest {
         val launched=mutableListOf<String>()
         DriveWheelTestHooks.resolve={entry->DriveLaunchTarget(ComponentName("test.synthetic",entry.id),entry.label)}
         DriveWheelTestHooks.launch={target->launched.add(target.component.className);true}
-        fun center(view:View):Pair<Float,Float>{val xy=IntArray(2);view.getLocationOnScreen(xy);return xy[0]+view.width/2f to xy[1]+view.height/2f}
+        fun awaitCenter(scenario:ActivityScenario<DriveWheelActivity>,tag:String):Pair<Float,Float>{
+            repeat(80){
+                var point:Pair<Float,Float>?=null
+                scenario.onActivity{activity->
+                    val view=activity.findViewById<View>(android.R.id.content).findViewWithTag<View>(tag)
+                    val rect=android.graphics.Rect()
+                    if(view!=null&&view.isLaidOut&&view.width>0&&view.height>0&&view.getGlobalVisibleRect(rect)&&rect.width()>0&&rect.height()>0){
+                        val xy=IntArray(2);view.getLocationOnScreen(xy);point=xy[0]+view.width/2f to xy[1]+view.height/2f
+                    }
+                }
+                point?.let{return it}
+                SystemClock.sleep(50)
+            }
+            throw AssertionError("Wheel target $tag was not laid out and visible")
+        }
         fun pointer(scenario:ActivityScenario<DriveWheelActivity>,action:Int,point:Pair<Float,Float>,down:Long){
             // Exercise the real Activity view hierarchy and OnTouchListener. The emulator's
             // floating taskbar can otherwise intercept Instrumentation's system-wide injection.
@@ -124,25 +138,17 @@ class DriveWheelUiTest {
         }
         try{
             ActivityScenario.launch<DriveWheelActivity>(Intent(context,DriveWheelActivity::class.java)).use{scenario->
-                var start=0f to 0f;var screenshot:ByteArray?=null
-                scenario.onActivity{activity->
-                    val root=activity.findViewById<View>(android.R.id.content)
-                    start=center(root.findViewWithTag("drive_sector_gps"))
-                    screenshot=preview(root)
-                }
+                val start=awaitCenter(scenario,"drive_sector_gps");var screenshot:ByteArray?=null
+                scenario.onActivity{activity->screenshot=preview(activity.findViewById<View>(android.R.id.content))}
                 screenshot?.let{savePreview("coccinelle-drive-wheel",it)}
                 var down=SystemClock.uptimeMillis();pointer(scenario,MotionEvent.ACTION_DOWN,start,down);SystemClock.sleep(2150)
                 instrument.waitForIdleSync()
-                scenario.onActivity{activity->assertNotNull(activity.findViewById<View>(android.R.id.content).findViewWithTag<View>("drive_drag_overlay"))}
+                awaitCenter(scenario,"drive_drag_choice_maps")
                 pointer(scenario,MotionEvent.ACTION_UP,start,down);instrument.waitForIdleSync()
                 assertTrue(launched.isEmpty())
                 down=SystemClock.uptimeMillis();pointer(scenario,MotionEvent.ACTION_DOWN,start,down);SystemClock.sleep(2150)
                 instrument.waitForIdleSync()
-                var target=0f to 0f
-                scenario.onActivity{activity->
-                    val root=activity.findViewById<View>(android.R.id.content)
-                    target=center(root.findViewWithTag("drive_drag_choice_maps"))
-                }
+                val target=awaitCenter(scenario,"drive_drag_choice_maps")
                 pointer(scenario,MotionEvent.ACTION_MOVE,target,down);pointer(scenario,MotionEvent.ACTION_UP,target,down);instrument.waitForIdleSync()
                 assertEquals(listOf("maps"),launched)
             }

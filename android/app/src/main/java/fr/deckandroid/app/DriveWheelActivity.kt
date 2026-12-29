@@ -82,7 +82,12 @@ class DriveWheelActivity:ComponentActivity(){
         panel.addView(guidance)
         wheel.addOnLayoutChangeListener{_,left,topEdge,right,bottom,_,_,_,_ ->
             val w=right-left;val h=bottom-topEdge
-            if (w>0 && h>0 && (w!=oldW || h!=oldH)) {oldW=w;oldH=h;cancelGesture();render()}
+            if (w>0 && h>0 && (w!=oldW || h!=oldH)) {
+                oldW=w;oldH=h
+                // Rendering inside the layout pass can leave newly added children unmeasured.
+                // Post until after this frame so the wheel is laid out and fully touchable.
+                wheel.post { if(!isFinishing && !isDestroyed){cancelGesture();render()} }
+            }
         }
         setContentView(panel)
         onBackPressedDispatcher.addCallback(this,object:OnBackPressedCallback(true){override fun handleOnBackPressed(){back()}})
@@ -142,6 +147,7 @@ class DriveWheelActivity:ComponentActivity(){
                 center(wheel,placement,kind.glyph,"Retour"){back()}
             }else grid(tiles)
         }
+        wheel.requestLayout();wheel.invalidate()
     }
     private fun match()=FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT)
     private fun placement(count:Int,w:Float,h:Float,x:Float=w/2,y:Float=h/2):WheelPlacement? {

@@ -7,7 +7,7 @@ internal enum class DriveSector(val key: String, val label: String, val shortLab
     VEHICLES("vehicles","Véhicules","Véhicules","▣"),
     PARKING("parking","Stationnement","Parking","P"),
     FIND("find","Trouver une borne","Bornes","⌕"),
-    NETWORKS("networks","Réseaux de recharge","Recharge","⚡"),
+    NETWORKS("networks","Réseaux de recharge","Recharge","⚡︎"),
     SERVICES("services","Services","Services","✦");
     companion object { fun fromKey(key: String?) = entries.firstOrNull { it.key == key } }
 }
