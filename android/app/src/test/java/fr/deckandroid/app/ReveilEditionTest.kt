@@ -33,6 +33,50 @@ class ReveilEditionTest {
         assertFalse(edition.headlines.any { "Texte fictif" in it.title })
         assertEquals(6,edition.headlines.size)
     }
+    @Test fun exactPublicArticleAndAnchorFromTitleSectionNotRelatedLinks() {
+        val page=fixture().replace("<section id=\"1\"><h3>"+titles[0]+"</h3>",
+            "<section><a id=\"1\"></a><h3>"+titles[0]+"</h3><a href=\"/article/related-fictitious\">Autre publication liée</a><a href=\"/article/original-fictitious\" aria-label=\""+titles[0]+"\">Voir la source</a>")
+        val edition=ReveilParser.parse(page,REVEIL_URL,today)!!
+        assertEquals("https://www.courrierinternational.com/article/original-fictitious",edition.headlines[0].url)
+        val marker=fixture().replace("<section id=\"1\"><h3>","<section><a id=\"1\"></a><h3>")
+        assertEquals(REVEIL_URL+"/2026-12-29#1",ReveilParser.parse(marker,REVEIL_URL,today)?.headlines?.first()?.url)
+    }
+    @Test fun onlyUniquePublicAssociatedEditorialPhotoAndSmallProvidedRendition() {
+        val imageBase="https://images.courrierinternational.com/"
+        val html=fixture().replace("<section id=\"1\"><h3>",
+            "<section id=\"1\"><figure><picture><source srcset=\""+imageBase+"photo-wide.jpg 800w, "+imageBase+"photo-small.jpg 160w\"><img alt=\"Photo fictive du jardin\" src=\""+imageBase+"photo.jpg\"></picture></figure><h3>")
+            .replace("<section id=\"2\"><h3>","<section id=\"2\"><figure><img alt=\"Photo non autorisée\" src=\"https://elsewhere.invalid/tracker.jpg\"></figure><h3>")
+            .replace("<section id=\"4\"><h3>","<section id=\"4\"><figure hidden><img alt=\"Photo cachée\" src=\""+imageBase+"hidden.jpg\"></figure><h3>")
+            .replace("<section id=\"5\"><h3>","<section id=\"5\"><figure><img alt=\"Photo A\" src=\""+imageBase+"one.jpg\"></figure><figure><img alt=\"Photo B\" src=\""+imageBase+"two.jpg\"></figure><h3>")
+        val edition=ReveilParser.parse(html,REVEIL_URL,today)!!
+        assertEquals(imageBase+"photo-small.jpg",edition.headlines[0].imageUrl)
+        assertNull(edition.headlines[1].imageUrl)
+        assertNull(edition.headlines[2].imageUrl)
+        assertNull(edition.headlines[3].imageUrl)
+        assertNull(edition.headlines[4].imageUrl)
+        assertNull(ReveilLinks.image("https://images.courrierinternational.com.example.invalid/photo.jpg"))
+        assertNull(ReveilLinks.image(imageBase+"photo.jpg?token=secret"))
+        assertNull(ReveilLinks.image(imageBase+"logo.jpg"))
+        assertNull(ReveilLinks.image("data:image/png;base64,abc"))
+        assertNull(ReveilLinks.image("",REVEIL_URL))
+        val shared=html.replace("<section id=\"3\"><h3>","<section id=\"3\"><figure><img alt=\"Même photo fictive\" src=\""+imageBase+"photo-small.jpg\"></figure><h3>")
+        val rows=ReveilParser.parse(shared,REVEIL_URL,today)!!.headlines
+        assertNull(rows[0].imageUrl);assertNull(rows[2].imageUrl)
+        var requests=0
+        assertNull(ReveilThumbnail.fetch("https://elsewhere.invalid/image.jpg"){requests++;ReveilThumbnail.Reply(200,"image/jpeg",byteArrayOf())}.tiny)
+        assertEquals(0,requests)
+        assertTrue(ReveilThumbnail.fetch(imageBase+"photo.jpg"){ReveilThumbnail.Reply(429,null,null,"120")}.limited)
+    }
+    @Test fun consultedStateStaysOnlyForIdenticalTitleAndEdition() {
+        val old=ReveilParser.parse(fixture(),REVEIL_URL,today)!!
+        val key=old.headlines.first().key(old.date)
+        val cached=ReveilStored(edition=old,consulted=setOf(key))
+        assertEquals(setOf(key),ReveilSchedulePolicy.apply(cached,ReveilOutcome(old,ReveilStatus.OK)).consulted)
+        assertTrue(ReveilSchedulePolicy.apply(cached,ReveilOutcome(old.copy(date=today.plusDays(1)),ReveilStatus.OK)).consulted.isEmpty())
+        val changed=old.copy(headlines=listOf(old.headlines.first().copy(title="Titre fictif modifié pour une autre nouvelle"))+old.headlines.drop(1))
+        assertTrue(ReveilSchedulePolicy.apply(cached,ReveilOutcome(changed,ReveilStatus.OK)).consulted.isEmpty())
+    }
+
     @Test fun noInventedAnchorsOrOtherHost() {
         val page=fixture().replace("href=\"#1\"","href=\"https://example.invalid/article/x\"").replace("id=\"2\"","id=\"autre\"")
         val edition=ReveilParser.parse(page,REVEIL_URL,today)!!

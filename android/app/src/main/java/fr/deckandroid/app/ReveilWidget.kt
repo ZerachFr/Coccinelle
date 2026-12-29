@@ -7,6 +7,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -64,6 +65,7 @@ internal object ReveilWidget {
     internal const val ACTION_REFRESH="fr.deckandroid.app.REVEIL_REFRESH"
     internal const val ACTION_OPEN="fr.deckandroid.app.REVEIL_OPEN"
     internal const val EXTRA_URL="reveilPublicUrl"
+    internal const val EXTRA_KEY="reveilRowKey"
     private const val DAILY="coccinelle.reveil.daily"
     private const val MANUAL="coccinelle.reveil.manual"
 
@@ -124,14 +126,27 @@ internal object ReveilWidget {
         PendingIntent.getActivity(context,id,openIntent(context,id,row),PendingIntent.FLAG_UPDATE_CURRENT or
             if(row) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE)
 
-    internal fun decode(intent:Intent):String? {
+    internal data class OpenTarget(val url:String,val rowKey:String?=null,val fallback:Boolean=false)
+
+    internal fun decode(intent:Intent,state:ReveilStored=ReveilStored(),today:LocalDate=parisDate()):OpenTarget? {
         val uri=intent.data ?: return null
         if(intent.action!=ACTION_OPEN || uri.scheme!="coccinelle" || uri.authority!="reveil") return null
         val parts=uri.pathSegments
         if(parts.size!=2 || parts[1].toIntOrNull()==null) return null
         return when(parts[0]) {
-            "header" -> REVEIL_URL
-            "row" -> ReveilLinks.safeOpen(intent.getStringExtra(EXTRA_URL)) ?: REVEIL_URL
+            "header" -> OpenTarget(REVEIL_URL)
+            "row" -> {
+                // Resolve the tapped identity from the actual current cache. Older widgets
+                // or forged fill-in URLs never silently target a different article.
+                val edition=state.edition
+                val rowKey=intent.getStringExtra(EXTRA_KEY)
+                val row=edition?.let { e -> e.headlines.firstOrNull { it.key(e.date)==rowKey } }
+                if(edition==null || row==null) OpenTarget(REVEIL_URL,fallback=true)
+                else {
+                    val url=ReveilLinks.target(row,edition.date,today)
+                    OpenTarget(url,row.key(edition.date),!ReveilLinks.isDeepLink(url))
+                }
+            }
             else -> null
         }
     }
@@ -154,13 +169,57 @@ internal object ReveilWidget {
         ReveilStatus.EMPTY -> "En attente de l’édition"
     }
 
-    /** Row links use exact publisher URLs only. No raw HTML, story text, or remote imagery. */
-    internal fun row(context:Context,index:Int,headline:ReveilHeadline,date:LocalDate,today:LocalDate):RemoteViews =
+    /** Row links use exact publisher URLs only. Clicked titles remain readable but quieter. */
+    internal fun row(context:Context,index:Int,headline:ReveilHeadline,date:LocalDate,today:LocalDate,consulted:Set<String> = emptySet()):RemoteViews =
         RemoteViews(context.packageName,R.layout.reveil_widget_row).apply {
-            setTextViewText(R.id.reveil_index,(index+1).toString().padStart(2,'0'))
+            val key=headline.key(date)
+            val seen=key in consulted
+            setTextViewText(R.id.reveil_index,if(seen) "✓" else (index+1).toString().padStart(2,'0'))
             setTextViewText(R.id.reveil_headline,headline.title)
-            setOnClickFillInIntent(R.id.reveil_item,Intent().putExtra(EXTRA_URL,ReveilLinks.target(headline,date,today)))
+            setTextColor(R.id.reveil_headline,context.getColor(if(seen) R.color.media_muted else R.color.media_text))
+            val fallback=!ReveilLinks.isDeepLink(ReveilLinks.target(headline,date,today))
+            val detail=listOfNotNull(if(seen) "Consulté" else null,if(fallback) "Ouvrir l’édition ↗" else null).joinToString(" · ")
+            setTextViewText(R.id.reveil_row_detail,detail)
+            setViewVisibility(R.id.reveil_row_detail,if(detail.isBlank()) View.GONE else View.VISIBLE)
+            val thumbnail=ReveilStore.thumbnail(context,headline,date)
+            if(thumbnail!=null) {
+                setImageViewBitmap(R.id.reveil_thumbnail,thumbnail)
+                setViewVisibility(R.id.reveil_thumbnail,View.VISIBLE)
+            } else setViewVisibility(R.id.reveil_thumbnail,View.GONE)
+            setContentDescription(R.id.reveil_item,headline.title+(if(seen) ". Consulté." else "")+
+                (if(fallback) " Ouvrir l’édition." else " Ouvrir l’article."))
+            setOnClickFillInIntent(R.id.reveil_item,Intent().putExtra(EXTRA_KEY,key))
         }
+
+    private fun populate(context:Context,v:RemoteViews,id:Int,state:ReveilStored,today:LocalDate) {
+        v.setPendingIntentTemplate(R.id.reveil_list,openPending(context,id,true))
+        if(Build.VERSION.SDK_INT>=31) {
+            val builder=RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
+            state.edition?.let { edition ->
+                edition.headlines.forEachIndexed { index,headline ->
+                    builder.addItem(headline.key(edition.date).take(15).toLong(16),row(context,index,headline,edition.date,today,state.consulted))
+                }
+            }
+            v.setRemoteAdapter(R.id.reveil_list,builder.build())
+        } else {
+            v.setRemoteAdapter(R.id.reveil_list,adapterIntent(context,id))
+        }
+    }
+
+    /** Reapply only list rows on consultation/thumbnail change to preserve the widget scroll. */
+    fun refreshRows(context:Context) {
+        val manager=AppWidgetManager.getInstance(context)
+        val state=ReveilStore.read(context)
+        ids(context).forEach { id ->
+            runCatching {
+                if(Build.VERSION.SDK_INT>=31) {
+                    val rows=RemoteViews(context.packageName,R.layout.reveil_widget)
+                    populate(context,rows,id,state,parisDate())
+                    manager.partiallyUpdateAppWidget(id,rows)
+                } else manager.notifyAppWidgetViewDataChanged(id,R.id.reveil_list)
+            }
+        }
+    }
 
     internal fun views(context:Context,id:Int,state:ReveilStored,today:LocalDate=parisDate()):RemoteViews {
         val v=RemoteViews(context.packageName,R.layout.reveil_widget)
@@ -176,24 +235,46 @@ internal object ReveilWidget {
             data=Uri.parse("coccinelle://reveil/refresh/" + id)
         }
         v.setOnClickPendingIntent(R.id.reveil_refresh,PendingIntent.getBroadcast(context,id,refresh,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-        v.setPendingIntentTemplate(R.id.reveil_list,openPending(context,id,true))
         v.setEmptyView(R.id.reveil_list,R.id.reveil_empty)
-        if(Build.VERSION.SDK_INT>=31) {
-            val builder=RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(false).setViewTypeCount(1)
-            state.edition?.let { edition ->
-                edition.headlines.forEachIndexed { index,headline -> builder.addItem(index.toLong(),row(context,index,headline,edition.date,today)) }
-            }
-            v.setRemoteAdapter(R.id.reveil_list,builder.build())
-        } else {
-            v.setRemoteAdapter(R.id.reveil_list,adapterIntent(context,id))
-        }
+        populate(context,v,id,state,today)
         return v
     }
 
-    fun openSource(context:Context,url:String=REVEIL_URL) {
+    /** Resolve a generic HTTPS handler without making a network request. This prevents a
+     * verified native app link from dropping the real article or fragment and opening its home. */
+    internal fun browserIntent(context:Context,url:String):Intent? {
         val safe=ReveilLinks.safeOpen(url) ?: REVEIL_URL
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(safe)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { Toast.makeText(context,"Aucun navigateur disponible.",Toast.LENGTH_SHORT).show() }
+        val pm=context.packageManager
+        val generic=Intent(Intent.ACTION_VIEW,Uri.parse("https://example.invalid/")).addCategory(Intent.CATEGORY_BROWSABLE)
+        val browsers=pm.queryIntentActivities(generic,PackageManager.MATCH_DEFAULT_ONLY).map { it.activityInfo.packageName }
+            .filter { it!=context.packageName }.distinct()
+        val preferred=pm.resolveActivity(generic,PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName?.takeIf { it in browsers }
+        fun web(pack:String)=Intent(Intent.ACTION_VIEW,Uri.parse(safe)).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(pack).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return when {
+            preferred!=null -> web(preferred)
+            browsers.size==1 -> web(browsers.single())
+            browsers.isNotEmpty() -> Intent.createChooser(web(browsers.first()),"Ouvrir dans le navigateur").apply {
+                putExtra(Intent.EXTRA_INITIAL_INTENTS,browsers.drop(1).map(::web).toTypedArray())
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            else -> null
+        }
+    }
+
+    // Single navigation dependency, injectable by instrumented tests so synthetic URLs
+    // never leave the emulator. Production always uses the browser resolver below.
+    @Volatile internal var navigation:(Context,String)->Boolean = ::launchThroughBrowser
+
+    fun openSource(context:Context,url:String=REVEIL_URL):Boolean = navigation(context,ReveilLinks.safeOpen(url) ?: REVEIL_URL)
+
+    private fun launchThroughBrowser(context:Context,url:String):Boolean {
+        val browser=runCatching { browserIntent(context,url) }.getOrNull()
+        if(browser==null) {
+            Toast.makeText(context,"Aucun navigateur disponible.",Toast.LENGTH_SHORT).show()
+            return false
+        }
+        return runCatching { context.startActivity(browser);true }
+            .getOrElse { Toast.makeText(context,"Ouverture du navigateur indisponible.",Toast.LENGTH_SHORT).show();false }
     }
 }
 
@@ -201,7 +282,11 @@ internal object ReveilWidget {
 class ReveilArticleActivity:Activity() {
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
-        ReveilWidget.decode(intent)?.let { ReveilWidget.openSource(this,it) }
+        ReveilWidget.decode(intent,ReveilStore.read(this))?.let { target ->
+            if(target.fallback) Toast.makeText(this,"Lien d’article non vérifié : ouverture de l’édition.",Toast.LENGTH_SHORT).show()
+            if(ReveilWidget.openSource(this,target.url) && target.rowKey!=null && ReveilStore.consult(this,target.rowKey))
+                ReveilWidget.refreshRows(this)
+        }
         finish()
     }
 }
@@ -209,20 +294,20 @@ class ReveilArticleActivity:Activity() {
 /** Compatibility adapter on Android 8–11. Reads the same local-only cache, never networks. */
 class ReveilRowsService:RemoteViewsService() {
     override fun onGetViewFactory(intent:Intent)=object : RemoteViewsFactory {
-        private var edition:ReveilEdition?=null
-        override fun onCreate() { edition=ReveilStore.read(applicationContext).edition }
-        override fun onDataSetChanged() { edition=ReveilStore.read(applicationContext).edition }
-        override fun onDestroy() { edition=null }
-        override fun getCount()=edition?.headlines?.size ?: 0
+        private var state=ReveilStored()
+        override fun onCreate() { state=ReveilStore.read(applicationContext) }
+        override fun onDataSetChanged() { state=ReveilStore.read(applicationContext) }
+        override fun onDestroy() { state=ReveilStored() }
+        override fun getCount()=state.edition?.headlines?.size ?: 0
         override fun getViewAt(position:Int):RemoteViews? {
-            val current=edition ?: return null
+            val current=state.edition ?: return null
             val row=current.headlines.getOrNull(position) ?: return null
-            return ReveilWidget.row(applicationContext,position,row,current.date,parisDate())
+            return ReveilWidget.row(applicationContext,position,row,current.date,parisDate(),state.consulted)
         }
         override fun getLoadingView():RemoteViews?=null
         override fun getViewTypeCount()=1
-        override fun getItemId(position:Int)=position.toLong()
-        override fun hasStableIds()=false
+        override fun getItemId(position:Int):Long = state.edition?.let { e -> e.headlines.getOrNull(position)?.key(e.date)?.take(15)?.toLongOrNull(16) } ?: position.toLong()
+        override fun hasStableIds()=true
     }
 }
 
@@ -240,6 +325,26 @@ class ReveilWorker(context:Context,params:WorkerParameters):Worker(context,param
         val outcome=ReveilFetch.fetch(now)
         ReveilStore.complete(context,state.lastAttempt,outcome)
         ReveilWidget.refresh(context)
+        // Titles are available immediately. Only then obtain at most six verified public
+        // miniatures, sequentially with the documented minimum interval; no other page.
+        val edition=outcome.edition ?: return Result.success()
+        var changed=false
+        for(row in edition.headlines.filter { it.imageUrl!=null }.take(6)) {
+            if(isStopped || !ReveilWidget.hasWidgets(context)) break
+            val current=ReveilStore.read(context)
+            if(current.lastAttempt!=state.lastAttempt || current.edition?.date!=edition.date) break
+            if(ReveilStore.thumbnail(context,row,edition.date)!=null) continue
+            if(runCatching { Thread.sleep(10_000) }.isFailure || isStopped || !ReveilWidget.hasWidgets(context)) break
+            val photo=ReveilThumbnail.fetch(row.imageUrl ?: continue)
+            if(photo.limited) {
+                val nowPhoto=Instant.now()
+                val tomorrow=nowPhoto.atZone(PARIS).toLocalDate().plusDays(1).atTime(6,0).atZone(PARIS).toInstant().toEpochMilli()
+                ReveilStore.deferMedia(context,state.lastAttempt,maxOf(tomorrow,ReveilFetch.retryDeadline(photo.retryAfter,nowPhoto)))
+                break
+            }
+            if(photo.tiny?.let { ReveilStore.saveThumbnail(context,state.lastAttempt,row,edition.date,it) }==true) changed=true
+        }
+        if(changed) ReveilWidget.refreshRows(context)
         return Result.success()
     }
 }

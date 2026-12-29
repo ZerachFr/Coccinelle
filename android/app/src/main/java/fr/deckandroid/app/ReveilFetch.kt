@@ -90,7 +90,8 @@ internal data class ReveilStored(
     val lastAttempt: Long = 0L,
     val lastDaily: String? = null,
     val blockedUntil: Long = 0L,
-    val status: ReveilStatus = ReveilStatus.EMPTY
+    val status: ReveilStatus = ReveilStatus.EMPTY,
+    val consulted: Set<String> = emptySet()
 )
 
 internal object ReveilSchedulePolicy {
@@ -113,8 +114,10 @@ internal object ReveilSchedulePolicy {
     fun apply(state:ReveilStored,outcome:ReveilOutcome):ReveilStored {
         // Never replace a newer edition by an older one after a successful network response.
         val valid=outcome.edition?.takeIf { old -> state.edition==null || !old.date.isBefore(state.edition.date) }
-        return state.copy(edition=valid ?: state.edition,status=if(outcome.edition!=null && valid==null) ReveilStatus.UNCONFIRMED else outcome.status,
-            blockedUntil=maxOf(state.blockedUntil,outcome.blockedUntil))
+        val current=valid ?: state.edition
+        val keys=current?.headlines?.map { it.key(current.date) }?.toSet().orEmpty()
+        return state.copy(edition=current,status=if(outcome.edition!=null && valid==null) ReveilStatus.UNCONFIRMED else outcome.status,
+            blockedUntil=maxOf(state.blockedUntil,outcome.blockedUntil), consulted=state.consulted.intersect(keys))
     }
     fun initialDelay(now:Instant):Long {
         val local=now.atZone(PARIS)
