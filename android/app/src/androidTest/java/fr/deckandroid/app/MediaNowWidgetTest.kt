@@ -4,6 +4,12 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetHost
 import android.content.ComponentName
 import android.os.SystemClock
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import java.io.ByteArrayOutputStream
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -44,11 +50,12 @@ class MediaNowWidgetTest {
     @Test fun actualRemoteViewsInflateWithSelectedApplicationAndGlobalControls() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
+        val previews = mutableMapOf<String, ByteArray>()
         instrumentation.runOnMainSync {
             listOf(false, true).forEach { compact ->
                 val root = MediaNowWidget.views(context, -1, compact).apply(context, FrameLayout(context))
                 assertEquals("YouTube Music", root.findViewById<TextView>(R.id.media_title).text.toString())
-                assertEquals("Ouvrir l’application", root.findViewById<TextView>(R.id.media_subtitle).text.toString())
+                assertEquals("Ouvrir l’application ↗", root.findViewById<TextView>(R.id.media_subtitle).text.toString())
                 assertEquals("YouTube Music, sélectionné", root.findViewById<View>(R.id.media_youtube).contentDescription)
                 assertEquals("Sélectionner Pocket Casts", root.findViewById<View>(R.id.media_pocket).contentDescription)
                 assertEquals("Sélectionner Audible", root.findViewById<View>(R.id.media_audible).contentDescription)
@@ -67,10 +74,31 @@ class MediaNowWidgetTest {
                 root.layout(0,0,width,height)
                 assertTrue(root.findViewById<View>(R.id.media_card).height > 0)
                 assertTrue(root.findViewById<View>(R.id.media_app_icon).height <= root.findViewById<View>(R.id.media_card).height)
-                assertEquals("Commandes : lecteur choisi par Android", root.findViewById<TextView>(R.id.media_routing_label).text.toString())
+                assertEquals(if(compact) "Touches : lecteur Android" else "Commandes : lecteur choisi par Android", root.findViewById<TextView>(R.id.media_routing_label).text.toString())
                 assertTrue(root.findViewById<View>(R.id.media_routing_label).height > 0)
                 assertTrue(root.findViewById<View>(R.id.media_card).isClickable)
+                assertTrue(root.findViewById<View>(R.id.media_shazam).isClickable)
+                assertTrue(root.findViewById<View>(R.id.media_shazam).height < root.findViewById<View>(R.id.media_card).height + 5)
+                val darkConfig = Configuration(context.resources.configuration).apply {
+                    uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_YES
+                }
+                val dark = context.createConfigurationContext(darkConfig)
+                val preview = MediaNowWidget.views(dark,-1,compact).apply(dark, FrameLayout(dark))
+                preview.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+                preview.layout(0,0,width,height)
+                val bitmap = Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
+                preview.draw(Canvas(bitmap))
+                val bytes = ByteArrayOutputStream()
+                bitmap.compress(Bitmap.CompressFormat.PNG,100,bytes)
+                bitmap.recycle()
+                previews[if (compact) "compact" else "full"] = bytes.toByteArray()
             }
+        }
+        if (Build.VERSION.SDK_INT >= 31) previews.forEach { (name,bytes) ->
+            // Synthetic RemoteViews render only; stream through test shell to CI artifact directory.
+            val fds = instrumentation.uiAutomation.executeShellCommandRw("sh -c 'cat > /data/local/tmp/coccinelle-media-$name.png'")
+            ParcelFileDescriptor.AutoCloseOutputStream(fds[1]).use { it.write(bytes) }
+            ParcelFileDescriptor.AutoCloseInputStream(fds[0]).use { it.readBytes() }
         }
         assertEquals("app" to MediaShortcut.AUDIBLE.packageName, MediaNowWidget.decode(MediaNowWidget.intent(context,"app",MediaShortcut.AUDIBLE.packageName)))
         assertEquals("app" to MEDIA_HOME_PACKAGE, MediaNowWidget.decode(MediaNowWidget.intent(context,"app",MEDIA_HOME_PACKAGE)))
@@ -128,7 +156,7 @@ class MediaNowWidgetTest {
             instrument.runOnMainSync {
                 val root = MediaNowWidget.views(context, first, false).apply(context,FrameLayout(context))
                 assertEquals("Google Home", root.findViewById<TextView>(R.id.media_title).text.toString())
-                assertEquals("Ouvrir · gestion des appareils", root.findViewById<TextView>(R.id.media_subtitle).text.toString())
+                assertEquals("Gérer les appareils ↗", root.findViewById<TextView>(R.id.media_subtitle).text.toString())
                 assertEquals("Google Home, sélectionné", root.findViewById<View>(R.id.media_home).contentDescription)
                 assertEquals("Ouvrir Google Home", root.findViewById<View>(R.id.media_card).contentDescription)
             }

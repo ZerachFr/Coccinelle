@@ -47,6 +47,9 @@ internal object MediaNowWidget {
         MediaShortcut.HOME to Triple(R.id.media_home, R.id.media_home_icon, R.drawable.media_icon_home)
     )
 
+    private val playerLabels = mapOf(MediaShortcut.YOUTUBE to R.id.media_youtube_label, MediaShortcut.POCKET to R.id.media_pocket_label,
+        MediaShortcut.AUDIBLE to R.id.media_audible_label, MediaShortcut.HOME to R.id.media_home_label)
+
     private fun ids(context: Context): IntArray = AppWidgetManager.getInstance(context)
         .getAppWidgetIds(ComponentName(context, MediaNowWidgetReceiver::class.java))
 
@@ -98,7 +101,7 @@ internal object MediaNowWidget {
         val options = manager.getAppWidgetOptions(id)
         val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 240)
         val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 160)
-        val compact = width < 220 || height < 174
+        val compact = width < 220 || height < 180
         runCatching { manager.updateAppWidget(id, views(app, id, compact)) }
     }
 
@@ -152,6 +155,7 @@ internal object MediaNowWidget {
             putIcon(views, context, icon, shortcut.packageName, fallback)
             val chosen = selected == shortcut
             views.setInt(root, "setBackgroundResource", if (chosen) R.drawable.media_chip_selected else R.drawable.media_chip)
+            views.setTextColor(playerLabels.getValue(shortcut), context.getColor(if (chosen) R.color.media_accent else R.color.media_text))
             val choose = PendingIntent.getBroadcast(context, 0, selectionIntent(context, id, shortcut),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             views.setOnClickPendingIntent(root, choose)
@@ -159,7 +163,7 @@ internal object MediaNowWidget {
         }
         putIcon(views, context, R.id.media_app_icon, selected.packageName, playerIcons.getValue(selected).third)
         views.setTextViewText(R.id.media_title, selected.label)
-        views.setTextViewText(R.id.media_subtitle, if (selected == MediaShortcut.HOME) "Ouvrir · gestion des appareils" else "Ouvrir l’application")
+        views.setTextViewText(R.id.media_subtitle, if (selected == MediaShortcut.HOME) "Gérer les appareils ↗" else "Ouvrir l’application ↗")
         views.setContentDescription(R.id.media_card, "Ouvrir ${selected.label}")
         val card = PendingIntent.getActivity(context, 0, cardIntent(context, id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         views.setOnClickPendingIntent(R.id.media_card, card)
