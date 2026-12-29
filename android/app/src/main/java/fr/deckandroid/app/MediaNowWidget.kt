@@ -47,8 +47,8 @@ internal object MediaNowWidget {
         MediaShortcut.HOME to Triple(R.id.media_home, R.id.media_home_icon, R.drawable.media_icon_home)
     )
 
-    private val playerLabels = mapOf(MediaShortcut.YOUTUBE to R.id.media_youtube_label, MediaShortcut.POCKET to R.id.media_pocket_label,
-        MediaShortcut.AUDIBLE to R.id.media_audible_label, MediaShortcut.HOME to R.id.media_home_label)
+    private val playerTabs = mapOf(MediaShortcut.YOUTUBE to R.drawable.media_tab_youtube, MediaShortcut.POCKET to R.drawable.media_tab_pocket,
+        MediaShortcut.AUDIBLE to R.drawable.media_tab_audible, MediaShortcut.HOME to R.drawable.media_tab_home)
 
     private fun ids(context: Context): IntArray = AppWidgetManager.getInstance(context)
         .getAppWidgetIds(ComponentName(context, MediaNowWidgetReceiver::class.java))
@@ -152,10 +152,9 @@ internal object MediaNowWidget {
         val selected = selected(context, id)
         playerIcons.forEach { (shortcut, triple) ->
             val (root, icon, fallback) = triple
-            putIcon(views, context, icon, shortcut.packageName, fallback)
+            views.setImageViewResource(icon,playerTabs.getValue(shortcut))
             val chosen = selected == shortcut
             views.setInt(root, "setBackgroundResource", if (chosen) R.drawable.media_chip_selected else R.drawable.media_chip)
-            views.setTextColor(playerLabels.getValue(shortcut), context.getColor(if (chosen) R.color.media_accent else R.color.media_text))
             val choose = PendingIntent.getBroadcast(context, 0, selectionIntent(context, id, shortcut),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             views.setOnClickPendingIntent(root, choose)
@@ -167,7 +166,7 @@ internal object MediaNowWidget {
         views.setContentDescription(R.id.media_card, "Ouvrir ${selected.label}")
         val card = PendingIntent.getActivity(context, 0, cardIntent(context, id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         views.setOnClickPendingIntent(R.id.media_card, card)
-        putIcon(views, context, R.id.media_shazam_icon, MEDIA_SHAZAM_PACKAGE, R.drawable.media_icon_shazam)
+        views.setImageViewResource(R.id.media_shazam_icon,R.drawable.media_tab_shazam)
         views.setOnClickPendingIntent(R.id.media_shazam, pending(context, "app", MEDIA_SHAZAM_PACKAGE))
         views.setContentDescription(R.id.media_shazam, "Ouvrir Shazam")
         views.setOnClickPendingIntent(R.id.media_back, pending(context, "back"))

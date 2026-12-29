@@ -6,4 +6,6 @@
     <string name="widget_nav_description">Accès rapide à tes huit destinations GPS.</string>
     <string name="widget_media_name">Coccinelle – Multimédia</string>
     <string name="widget_media_description">Sélectionner une application, l’ouvrir et envoyer des commandes multimédias Android, sans accès aux notifications.</string>
+    <string name="widget_reveil_name">Coccinelle – Réveil Courrier</string>
+    <string name="widget_reveil_description">Titres de l’édition du Réveil Courrier et liens vers le site original.</string>
 </resources>
