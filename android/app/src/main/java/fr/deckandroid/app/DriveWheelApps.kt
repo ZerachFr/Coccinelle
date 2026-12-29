@@ -51,7 +51,7 @@ internal class DriveWheelApps(private val context: Context) {
     /** Full list is read only after the user opens the local chooser. */
     fun choices()=launchers()
     fun resolve(entry:DriveEntry):DriveLaunchTarget? {
-        if(BuildConfig.DEBUG && DriveWheelTestHooks.resolve!=null)return DriveWheelTestHooks.resolve!!.invoke(entry)
+        if((context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) && DriveWheelTestHooks.resolve!=null)return DriveWheelTestHooks.resolve!!.invoke(entry)
         val overrides=read().optJSONObject("overrides")
         if(overrides?.has(entry.id)==true) {
             val component=ComponentName.unflattenFromString(overrides.optString(entry.id)) ?: return null

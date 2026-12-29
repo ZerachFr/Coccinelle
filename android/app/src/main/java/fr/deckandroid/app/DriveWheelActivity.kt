@@ -194,7 +194,7 @@ class DriveWheelActivity:ComponentActivity(){
             pair.forEach{tile->row.addView(tile,LinearLayout.LayoutParams(0,px(82f),1f).apply{setMargins(px(4f),px(4f),px(4f),px(4f))})}
             container.addView(row,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        scroll.addView(container,ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));wheel.addView(scroll,match())
+        scroll.addView(container,FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));wheel.addView(scroll,match())
     }
     private fun installGesture(tile:View,kind:DriveSector){
         var startX=0f;var startY=0f;var pointer=-1;var cancelled=false;var longAttempt=false
