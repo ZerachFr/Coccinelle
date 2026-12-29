@@ -19,9 +19,11 @@ class DriveWheelCatalogTest {
         assertTrue(network.map{it.id}.containsAll(listOf("tesla","lidl")))
         assertEquals(DriveSector.FIND,entries.single{it.id=="andcharge"}.sector)
         assertEquals(DriveSector.PARKING,entries.single{it.id=="ulys"}.sector)
-        assertEquals(3,DriveWheelCatalog.pageCount(network))
-        assertEquals(network,(0..2).flatMap{DriveWheelCatalog.page(network,it)})
-        assertTrue(DriveWheelCatalog.page(network,3).isEmpty())
+        assertEquals(1,DriveWheelCatalog.pageCount(network))
+        assertEquals(network,DriveWheelCatalog.page(network,0))
+        assertTrue(DriveWheelCatalog.page(network,1).isEmpty())
+        val overflow=network+DriveEntry("custom","Custom",DriveSector.NETWORKS,custom=true)
+        assertEquals(2,DriveWheelCatalog.pageCount(overflow));assertEquals(1,DriveWheelCatalog.page(overflow,1).size)
     }
     @Test fun annulusMatchesSectorsAndNeutralBoundaries() {
         for(count in 1..6) {
@@ -41,6 +43,23 @@ class DriveWheelCatalogTest {
             assertNull(DriveWheelGeometry.hit(p,-10f,-10f))
         }
         assertNull(DriveWheelGeometry.place(170f,170f,6,1f))
-        assertEquals(700L,DriveWheelGeometry.HOLD_MS)
+        assertEquals(300L,DriveWheelGeometry.HOLD_MS)
     }
+    @Test fun allThirteenNetworksHaveDistinctReachableWedgesAndElectraPriority() {
+        val p=DriveWheelGeometry.place(360f,520f,13,1f,true,true)!!
+        assertEquals(13,p.wedges.size)
+        assertTrue(p.wedges.first().priority)
+        assertTrue(p.wedges.first().span>p.wedges[1].span)
+        p.wedges.forEach{w->
+            val rect=w.rect
+            assertEquals(w.index,DriveWheelGeometry.hit(p,rect.x+rect.width/2,rect.y+rect.height/2))
+            val theta=Math.toRadians((w.start+w.span/2).toDouble())
+            val r=(w.inner+w.outer)/2
+            assertEquals(w.index,DriveWheelGeometry.hit(p,p.center.x+(r*kotlin.math.cos(theta)).toFloat(),p.center.y+(r*kotlin.math.sin(theta)).toFloat()))
+        }
+        val gap=(p.wedges[0].outer+p.wedges[4].inner)/2
+        assertNull(DriveWheelGeometry.hit(p,p.center.x,p.center.y-gap))
+        assertNull(DriveWheelGeometry.place(240f,320f,13,1f,true))
+    }
+
 }

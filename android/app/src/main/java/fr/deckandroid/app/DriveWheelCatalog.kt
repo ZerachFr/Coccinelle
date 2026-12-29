@@ -50,44 +50,72 @@ internal object DriveWheelCatalog {
         e("tesla","Tesla",DriveSector.NETWORKS,"com.teslamotors.tesla"),
         e("lidl","Lidl Plus",DriveSector.NETWORKS,"com.lidl.eci.lidlplus")
     )
-    fun page(entries: List<DriveEntry>, index: Int): List<DriveEntry> = entries.drop(index.coerceAtLeast(0)*5).take(5)
-    fun pageCount(entries: List<DriveEntry>) = max(1,(entries.size+4)/5)
+    private fun pageSize(entries:List<DriveEntry>) = if(entries.firstOrNull()?.sector==DriveSector.NETWORKS)13 else 5
+    fun page(entries: List<DriveEntry>, index: Int): List<DriveEntry> = entries.drop(index.coerceAtLeast(0)*pageSize(entries)).take(pageSize(entries))
+    fun pageCount(entries: List<DriveEntry>) = max(1,(entries.size+pageSize(entries)-1)/pageSize(entries))
 }
 
-internal data class WheelPoint(val x: Float,val y: Float)
-internal data class WheelRect(val x: Float,val y: Float,val width: Float,val height: Float)
-internal data class WheelPlacement(val center: WheelPoint,val outer: Float,val inner: Float,val rects: List<WheelRect>)
+internal data class WheelPoint(val x:Float,val y:Float)
+internal data class WheelRect(val x:Float,val y:Float,val width:Float,val height:Float)
+internal data class WheelWedge(val index:Int,val inner:Float,val outer:Float,val start:Float,val span:Float,val rect:WheelRect,val priority:Boolean=false,val dense:Boolean=false)
+internal data class WheelPlacement(val center:WheelPoint,val outer:Float,val inner:Float,val wedges:List<WheelWedge>){
+    val rects get()=wedges.map{it.rect}
+}
 
-/** One annulus for drawing and hit testing. The center, outside and narrow radial gaps
- * are intentionally neutral; switching across one resets the dwell timer. */
+/** Same geometry drives every pixel and touch, including both concentric rings.
+ * Only visible wedge interiors are eligible; radial separators and neutral center cancel. */
 internal object DriveWheelGeometry {
-    const val HOLD_MS = 700L
-    const val HALF_GAP = 1.8f
-    fun place(width: Float,height: Float,count: Int,density:Float): WheelPlacement? {
-        if(count !in 1..6 || density<=0f)return null
-        val outer=min(width,height)/2f-5f*density
+    const val HOLD_MS=300L
+    const val HALF_GAP=1.45f
+    fun place(width:Float,height:Float,count:Int,density:Float,recharge:Boolean=false,prioritizeFirst:Boolean=recharge):WheelPlacement? {
+        if(count !in 1..13 || density<=0f)return null
+        val outer=min(width,height)/2f-4f*density
         if(outer<105f*density)return null
-        val inner=max(38f*density,outer*.33f)
-        val r=(inner+outer)*.5f
-        val tileW=min(94f*density,2*r*sin(Math.PI/count).toFloat()*.85f).let { if(count==1)94f*density else it }
-        val tileH=min(65f*density,(outer-inner)*.78f)
         val center=WheelPoint(width/2f,height/2f)
-        if(tileW<48f*density || tileH<43f*density)return null
-        val rects=(0 until count).map { i ->
-            val theta=-Math.PI/2 + i*(2*Math.PI/count)
-            WheelRect(center.x+(r*cos(theta)).toFloat()-tileW/2f,center.y+(r*sin(theta)).toFloat()-tileH/2f,tileW,tileH)
+        val dense=recharge && count>6
+        if(count>6&&!dense)return null
+        if(dense && outer<136f*density)return null
+        val inner=if(dense)max(28f*density,outer*.185f)else max(38f*density,outer*.33f)
+        val wedges=mutableListOf<WheelWedge>()
+        fun add(index:Int,inside:Float,outside:Float,mid:Float,angle:Float,priority:Boolean=false){
+            val r=(inside+outside)/2f
+            val theta=Math.toRadians(mid.toDouble())
+            val chord=2*r*sin(Math.toRadians(min(angle,180f).toDouble()/2)).toFloat()
+            val tileW=min(if(dense)72f*density else 98f*density,chord*(if(dense).88f else .85f))
+            val tileH=min(if(dense)58f*density else 65f*density,(outside-inside)*.90f)
+            val rect=WheelRect(center.x+(r*cos(theta)).toFloat()-tileW/2f,center.y+(r*sin(theta)).toFloat()-tileH/2f,tileW,tileH)
+            wedges+=WheelWedge(index,inside,outside,mid-angle/2+HALF_GAP,angle-2*HALF_GAP,rect,priority,dense)
         }
-        return WheelPlacement(center,outer,inner,rects)
+        if(dense){
+            // Four inner choices, Electra first with a larger sector; remaining nine outside.
+            // No app order is changed. The actual preceding list determines each index.
+            val innerCount=min(4,count-4)
+            val midRadius=outer*.59f
+            val ringGap=2f*density
+            val primaryAngle=if(innerCount==1)360f else if(prioritizeFirst)132f else 360f/innerCount
+            val otherAngle=if(innerCount>1)(360f-primaryAngle)/(innerCount-1)else 0f
+            add(0,inner,midRadius-ringGap/2,-90f,primaryAngle,prioritizeFirst)
+            for(i in 1 until innerCount){
+                add(i,inner,midRadius-ringGap/2,-90f+primaryAngle/2+otherAngle*(i-.5f),otherAngle)
+            }
+            val outerCount=count-innerCount
+            val step=360f/outerCount
+            for(i in 0 until outerCount)add(innerCount+i,midRadius+ringGap/2,outer,-90f+i*step,step)
+        }else{
+            val step=360f/count
+            for(i in 0 until count)add(i,inner,outer,-90f+i*step,step)
+        }
+        if(wedges.any{it.rect.width<36f*density||it.rect.height<35f*density})return null
+        return WheelPlacement(center,outer,inner,wedges)
     }
-    fun isCenter(p:WheelPlacement,x:Float,y:Float):Boolean = hypot(x-p.center.x,y-p.center.y)<p.inner
-    fun hit(p:WheelPlacement,x:Float,y:Float):Int? {
-        val dx=x-p.center.x;val dy=y-p.center.y;val radius=hypot(dx,dy)
-        val count=p.rects.size
-        if(count<1||radius<p.inner||radius>p.outer)return null
-        val angle=(Math.toDegrees(atan2(dy.toDouble(),dx.toDouble()))+450.0)%360.0
-        val step=360.0/count
-        val i=(angle/step).roundToInt()%count
-        val delta=abs(((angle-i*step+540.0)%360.0)-180.0)
-        return i.takeIf { delta<step/2-HALF_GAP }
+    fun isCenter(p:WheelPlacement,x:Float,y:Float)=hypot(x-p.center.x,y-p.center.y)<p.inner
+    fun hit(p:WheelPlacement,x:Float,y:Float):Int?{
+        val dx=x-p.center.x;val dy=y-p.center.y
+        val radius=hypot(dx,dy)
+        val angle=Math.toDegrees(atan2(dy.toDouble(),dx.toDouble())).toFloat()
+        return p.wedges.filter{w->
+            val offset=((angle-w.start)%360f+360f)%360f
+            radius>=w.inner&&radius<=w.outer&&offset<w.span
+        }.singleOrNull()?.index
     }
 }
