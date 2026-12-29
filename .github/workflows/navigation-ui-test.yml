@@ -81,6 +81,8 @@ jobs:
           mkdir -p /tmp/coccinelle-deck-previews
           adb pull /data/local/tmp/coccinelle-music.png /tmp/coccinelle-deck-previews/ || true
           adb pull /data/local/tmp/coccinelle-navigation.png /tmp/coccinelle-deck-previews/ || true
+          adb pull /data/local/tmp/coccinelle-media-full.png /tmp/coccinelle-deck-previews/ || true
+          adb pull /data/local/tmp/coccinelle-media-compact.png /tmp/coccinelle-deck-previews/ || true
       - name: Upload UI test reports
         if: always()
         uses: actions/upload-artifact@v4

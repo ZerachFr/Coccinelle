@@ -1,5 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <queries>
+        <package android:name="com.google.android.apps.youtube.music" />
+        <package android:name="com.google.android.apps.chromecast.app" />
+        <package android:name="com.shazam.android" />
         <package android:name="au.com.shiftyjelly.pocketcasts" />
         <package android:name="com.audible.application" />
         <package android:name="tunein.player" />
@@ -42,6 +45,19 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.NoDisplay" />
+        <activity android:name=".MediaWidgetSettingsActivity" android:exported="false" />
+        <activity android:name=".MediaWidgetActionActivity" android:exported="false" android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay" />
+        <service android:name=".MediaWidgetListener" android:label="@string/media_listener_name" android:exported="false" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+        </service>
+        <receiver android:name=".MediaNowWidgetReceiver" android:exported="false" android:label="@string/widget_media_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.CONFIGURATION_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/media_widget_info" />
+        </receiver>
         <receiver android:name=".DeckWidgetReceiver" android:exported="true" android:label="@string/widget_music_name">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck_widget_info" />
