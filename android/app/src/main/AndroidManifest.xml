@@ -101,6 +101,15 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/media_widget_info" />
         </receiver>
+        <activity android:name=".EpicGamesOpenActivity" android:exported="false" android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay" />
+        <service android:name=".EpicGamesRowsService" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false" />
+        <receiver android:name=".EpicGamesWidgetReceiver" android:exported="false" android:label="@string/widget_epic_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/epic_games_widget_info" />
+        </receiver>
         <activity android:name=".ReveilWidgetSettingsActivity" android:exported="false" />
         <activity android:name=".ReveilArticleActivity" android:exported="false" android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay" />
         <service android:name=".ReveilRowsService" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false" />

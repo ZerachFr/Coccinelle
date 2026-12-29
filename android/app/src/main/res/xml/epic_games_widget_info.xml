@@ -1,0 +1,5 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+ android:minWidth="228dp" android:minHeight="165dp" android:minResizeWidth="190dp" android:minResizeHeight="126dp"
+ android:targetCellWidth="4" android:targetCellHeight="3" android:description="@string/widget_epic_description"
+ android:initialLayout="@layout/epic_games_widget" android:previewLayout="@layout/epic_games_widget"
+ android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" android:updatePeriodMillis="0" />
