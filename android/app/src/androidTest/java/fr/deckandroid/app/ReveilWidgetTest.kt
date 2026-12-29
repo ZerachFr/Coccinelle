@@ -1,6 +1,11 @@
 package fr.deckandroid.app
 
 import android.appwidget.AppWidgetManager
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.os.SystemClock
+import java.io.ByteArrayOutputStream
+import java.util.concurrent.atomic.AtomicReference
 import android.appwidget.AppWidgetHostView
 import android.content.Intent
 import android.net.Uri
@@ -9,6 +14,7 @@ import android.view.View
 import android.widget.ListView
 import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
 import org.junit.Test
@@ -73,13 +79,103 @@ class ReveilWidgetTest {
             assertTrue(empty.findViewById<View>(R.id.reveil_empty).isClickable)
         }
     }
+    @Test fun thumbnailCodecNeverStoresOriginalAndVisitedRowIsLegible() {
+        val inst=InstrumentationRegistry.getInstrumentation()
+        val c=inst.targetContext
+        val large=Bitmap.createBitmap(640,360,Bitmap.Config.ARGB_8888)
+        large.eraseColor(Color.rgb(64,100,175))
+        val jpeg=ByteArrayOutputStream().also { large.compress(Bitmap.CompressFormat.JPEG,90,it) }.toByteArray()
+        large.recycle()
+        val tiny=ReveilThumbnail.fetch("https://images.courrierinternational.com/fictitious.jpg") {
+            ReveilThumbnail.Reply(200,"image/jpeg",jpeg)
+        }.tiny!!
+        val decoded=android.graphics.BitmapFactory.decodeByteArray(tiny,0,tiny.size)
+        assertTrue(decoded.width<=ReveilThumbnail.MAX_EDGE && decoded.height<=ReveilThumbnail.MAX_EDGE)
+        assertTrue(tiny.size<64_000)
+        decoded.recycle()
+        assertNull(ReveilThumbnail.shrink(ByteArray(20){0}))
+        inst.runOnMainSync {
+            val row=ReveilWidget.row(c,0,fixture.headlines.first(),day,day,setOf(fixture.headlines.first().key(day)))
+                .apply(c,android.widget.FrameLayout(c))
+            assertEquals("✓",row.findViewById<TextView>(R.id.reveil_index).text.toString())
+            assertEquals("Consulté",row.findViewById<TextView>(R.id.reveil_row_detail).text.toString())
+            assertEquals(c.getColor(R.color.media_muted),row.findViewById<TextView>(R.id.reveil_headline).currentTextColor)
+            assertEquals(View.GONE,row.findViewById<View>(R.id.reveil_thumbnail).visibility)
+            val fallback=ReveilWidget.row(c,0,ReveilHeadline("Titre fictif sans fragment",REVEIL_URL),day,day)
+                .apply(c,android.widget.FrameLayout(c))
+            assertEquals("Ouvrir l’édition ↗",fallback.findViewById<TextView>(R.id.reveil_row_detail).text.toString())
+        }
+    }
+
+    /** Actual RemoteViews collection click, through the private Activity and cache update.
+     * Browser launch dependency is replaced in the emulator so no real URL is ever requested. */
+    @Test fun widgetRowClickOpensExactUrlAndMarksOnlyThatTitle() {
+        val inst=InstrumentationRegistry.getInstrumentation()
+        val c=inst.targetContext
+        val before=ReveilStore.read(c)
+        val oldNav=ReveilWidget.navigation
+        val opened=AtomicReference<String?>()
+        try {
+            ReveilWidget.navigation={_,url -> opened.set(url);true}
+            assertTrue(ReveilStore.write(c,ReveilStored(edition=fixture,status=ReveilStatus.OK)))
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    val info=AppWidgetManager.getInstance(activity).getInstalledProvidersForPackage(activity.packageName,android.os.Process.myUserHandle())
+                        .first { it.provider.className==ReveilWidgetReceiver::class.java.name }
+                    val host=AppWidgetHostView(activity).apply {
+                        setAppWidget(42,info)
+                        updateAppWidget(ReveilWidget.views(activity,42,ReveilStore.read(c),day))
+                    }
+                    activity.setContentView(host)
+                }
+                inst.waitForIdleSync()
+                scenario.onActivity { activity ->
+                    val list=activity.findViewById<ListView>(R.id.reveil_list)
+                    assertTrue(list.adapter.count>=2)
+                    val item=list.getChildAt(1) ?: list.adapter.getView(1,null,list)
+                    assertTrue(list.performItemClick(item,1,list.adapter.getItemId(1)))
+                }
+                val end=SystemClock.elapsedRealtime()+5000
+                val key=fixture.headlines[1].key(day)
+                while(key !in ReveilStore.read(c).consulted && SystemClock.elapsedRealtime()<end) Thread.sleep(30)
+                assertEquals(fixture.headlines[1].url,opened.get())
+                assertEquals(setOf(key),ReveilStore.read(c).consulted)
+            }
+        } finally {
+            ReveilWidget.navigation=oldNav
+            ReveilStore.write(c,before)
+        }
+    }
+
+    @Test fun browserIntentPreservesExactFragmentWithoutStartingActivity() {
+        val c=InstrumentationRegistry.getInstrumentation().targetContext
+        val url=fixture.headlines[2].url
+        val intent=ReveilWidget.browserIntent(c,url) ?: return // emulator image may not contain a browser
+        val web=if(intent.action==Intent.ACTION_CHOOSER) {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        } else intent
+        assertNotNull(web)
+        assertEquals(Intent.ACTION_VIEW,web!!.action)
+        assertEquals(url,web.dataString)
+        assertTrue(web.hasCategory(Intent.CATEGORY_BROWSABLE))
+        assertNotNull(web.`package`)
+    }
+
     @Test fun privateTrampolineRejectsForeignTargetsAndHeaderAlwaysOpensSource() {
         val c=InstrumentationRegistry.getInstrumentation().targetContext
         val header=ReveilWidget.openIntent(c,42,false)
-        assertEquals(REVEIL_URL,ReveilWidget.decode(header.putExtra(ReveilWidget.EXTRA_URL,"https://unrelated.invalid/")))
+        assertEquals(REVEIL_URL,ReveilWidget.decode(header.putExtra(ReveilWidget.EXTRA_URL,"https://unrelated.invalid/"))?.url)
         val row=ReveilWidget.openIntent(c,42,true)
-        assertEquals(fixture.headlines[0].url,ReveilWidget.decode(row.putExtra(ReveilWidget.EXTRA_URL,fixture.headlines[0].url)))
-        assertEquals(REVEIL_URL,ReveilWidget.decode(row.putExtra(ReveilWidget.EXTRA_URL,"https://unrelated.invalid/")))
+        val state=ReveilStored(edition=fixture)
+        val key=fixture.headlines[0].key(day)
+        val target=ReveilWidget.decode(row.putExtra(ReveilWidget.EXTRA_KEY,key),state,day)!!
+        assertEquals(fixture.headlines[0].url,target.url)
+        assertEquals(key,target.rowKey)
+        assertFalse(target.fallback)
+        assertEquals(fixture.headlines[0].url,ReveilWidget.decode(row.putExtra(ReveilWidget.EXTRA_URL,"https://unrelated.invalid/"),state,day)?.url)
+        assertEquals(REVEIL_URL,ReveilWidget.decode(row.putExtra(ReveilWidget.EXTRA_KEY,"stale"),state,day)?.url)
+        assertTrue(ReveilWidget.decode(row,state,day)!!.fallback)
         assertNull(ReveilWidget.decode(Intent(row).setData(Uri.parse("https://unrelated.invalid/"))))
     }
 }

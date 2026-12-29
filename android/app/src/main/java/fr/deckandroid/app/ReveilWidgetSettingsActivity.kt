@@ -30,7 +30,7 @@ class ReveilWidgetSettingsActivity : ComponentActivity() {
                         Text("Réveil Courrier",style=MaterialTheme.typography.headlineMedium)
                         Text("Le widget affiche le sommaire de l’édition publique de Courrier international, avec sa date et les liens vers la source. Il ne consulte pas les articles eux-mêmes.")
                         Text("Une consultation quotidienne à partir de 6 h (heure de Paris), lorsque le réseau et Android le permettent. Le bouton ↻ peut demander une actualisation ; les limites du site sont respectées. Si le sommaire ne peut pas être vérifié, la dernière édition connue reste datée.")
-                        Text("Trafic direct du téléphone vers le site public, sans connexion à un compte ni transmission vers un service externe. Seuls les titres et liens vérifiés sont gardés localement, hors sauvegarde.")
+                        Text("Trafic direct du téléphone vers le site public, sans connexion à un compte ni transmission vers un service externe. Les titres, liens et petites photos publiques associées (si vérifiables) sont gardés localement, hors sauvegarde. Aucun texte d’article ni original photo conservé. Un titre devient « Consulté » après l’ouverture demandée depuis le widget, pas après une lecture attestée.")
                         Button(modifier=Modifier.fillMaxWidth(),onClick={
                             val manager=AppWidgetManager.getInstance(context)
                             if(manager.isRequestPinAppWidgetSupported) manager.requestPinAppWidget(ComponentName(context,ReveilWidgetReceiver::class.java),null,null)
