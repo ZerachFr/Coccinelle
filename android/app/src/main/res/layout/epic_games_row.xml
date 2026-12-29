@@ -1,0 +1,8 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="68dp" android:orientation="horizontal" android:gravity="center_vertical" android:padding="5dp">
+ <LinearLayout android:id="@+id/epic_open" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:paddingEnd="4dp">
+  <TextView android:id="@+id/epic_platform" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="PC" android:textSize="10sp" android:textStyle="bold" android:textColor="@color/media_accent" android:includeFontPadding="false"/>
+  <TextView android:id="@+id/epic_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Titre du jeu" android:textSize="14sp" android:textStyle="bold" android:textColor="@color/media_text" android:maxLines="3" android:ellipsize="end" android:includeFontPadding="false"/>
+  <TextView android:id="@+id/epic_detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Jusqu’au demain" android:textSize="10sp" android:textColor="@color/media_muted" android:maxLines="3" android:includeFontPadding="false"/>
+ </LinearLayout>
+ <TextView android:id="@+id/epic_owned" android:layout_width="76dp" android:layout_height="42dp" android:gravity="center" android:background="@drawable/media_chip" android:text="+ Acquis" android:textSize="11sp" android:textColor="@color/media_text" android:contentDescription="Marquer déjà acquis"/>
+</LinearLayout>
