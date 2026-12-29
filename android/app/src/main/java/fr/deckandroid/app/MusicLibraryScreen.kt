@@ -1,6 +1,8 @@
 package fr.deckandroid.app
 
 import android.graphics.BitmapFactory
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -92,6 +94,12 @@ internal fun MusicLibraryScreen(items: List<Playlist>, sort: String, onSort: (St
             TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("‹ Retour", maxLines = 1) }
             Text(if (navigation) "Bibliothèque GPS" else "Bibliothèque musicale", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Button(onClick = onAdd, contentPadding = PaddingValues(horizontal = 10.dp), modifier = Modifier.widthIn(min = 88.dp)) { Text("+ Ajouter", maxLines = 1, softWrap = false) }
+        }
+        if (!navigation) {
+            val context = LocalContext.current
+            TextButton(onClick = { context.startActivity(Intent(context, ShareMusicSettingsActivity::class.java)) }) {
+                Text("Playlist des découvertes")
+            }
         }
         PlaylistBrowser(items, sort, onSort, Modifier.weight(1f), navigation) { item ->
             PlaylistRow(item) {
