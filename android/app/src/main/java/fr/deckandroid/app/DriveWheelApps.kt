@@ -100,7 +100,7 @@ internal class DriveWheelApps(private val context: Context) {
     }.getOrNull() }
     fun launch(entry:DriveEntry):Boolean {
         val target=resolve(entry) ?: return false
-        if(BuildConfig.DEBUG && DriveWheelTestHooks.launch!=null)return DriveWheelTestHooks.launch!!.invoke(target)
+        if((context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) && DriveWheelTestHooks.launch!=null)return DriveWheelTestHooks.launch!!.invoke(target)
         val intent=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(target.component)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
         return runCatching{context.startActivity(intent);true}.getOrDefault(false)
