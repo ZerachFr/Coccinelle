@@ -126,13 +126,18 @@ class ReveilWidgetTest {
                         setAppWidget(42,info)
                         updateAppWidget(ReveilWidget.views(activity,42,ReveilStore.read(c),day))
                     }
-                    activity.setContentView(host)
-                }
-                inst.waitForIdleSync()
-                scenario.onActivity { activity ->
-                    val list=activity.findViewById<ListView>(R.id.reveil_list)
+                    // MainActivity stays visible as the PendingIntent sender. The native
+                    // AppWidgetHostView is measured directly; do not replace the Compose root.
+                    val density=activity.resources.displayMetrics.density
+                    val width=(280*density).toInt()
+                    val height=(190*density).toInt()
+                    host.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY))
+                    host.layout(0,0,width,height)
+                    val list=host.findViewById<ListView>(R.id.reveil_list)
+                    assertNotNull(list)
                     assertTrue(list.adapter.count>=2)
-                    val item=list.getChildAt(1) ?: list.adapter.getView(1,null,list)
+                    val item=list.adapter.getView(1,null,list)
                     assertTrue(list.performItemClick(item,1,list.adapter.getItemId(1)))
                 }
                 val end=SystemClock.elapsedRealtime()+5000
