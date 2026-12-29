@@ -29,6 +29,11 @@ class DriveWheelUiTest {
     private val instrument get()=InstrumentationRegistry.getInstrumentation()
     private val context get()=instrument.targetContext
     private fun savePreview(name:String,bytes:ByteArray){
+        // Synthetic fixture only. Keep a log fallback because some hosted emulators
+        // discard /data/local/tmp files when the instrumentation process ends.
+        val encoded=android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP)
+        val chunks=encoded.chunked(1800)
+        chunks.forEachIndexed{i,chunk->android.util.Log.i("DriveWheelPreview","$name ${i+1}/${chunks.size} $chunk")}
         if(Build.VERSION.SDK_INT>=31){
             val fds=instrument.uiAutomation.executeShellCommandRw("sh -c 'cat > /data/local/tmp/$name.png'")
             ParcelFileDescriptor.AutoCloseOutputStream(fds[1]).use{it.write(bytes)}
@@ -105,9 +110,17 @@ class DriveWheelUiTest {
         DriveWheelTestHooks.resolve={entry->DriveLaunchTarget(ComponentName("test.synthetic",entry.id),entry.label)}
         DriveWheelTestHooks.launch={target->launched.add(target.component.className);true}
         fun center(view:View):Pair<Float,Float>{val xy=IntArray(2);view.getLocationOnScreen(xy);return xy[0]+view.width/2f to xy[1]+view.height/2f}
-        fun pointer(action:Int,point:Pair<Float,Float>,down:Long){
-            val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,point.first,point.second,0)
-            event.source=android.view.InputDevice.SOURCE_TOUCHSCREEN;instrument.sendPointerSync(event);event.recycle()
+        fun pointer(scenario:ActivityScenario<DriveWheelActivity>,action:Int,point:Pair<Float,Float>,down:Long){
+            // Exercise the real Activity view hierarchy and OnTouchListener. The emulator's
+            // floating taskbar can otherwise intercept Instrumentation's system-wide injection.
+            scenario.onActivity { activity ->
+                val origin=IntArray(2);activity.window.decorView.getLocationOnScreen(origin)
+                val event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,point.first,point.second,0)
+                event.source=android.view.InputDevice.SOURCE_TOUCHSCREEN
+                event.offsetLocation(-origin[0].toFloat(),-origin[1].toFloat())
+                assertTrue("Real touch hierarchy consumed action $action at $point",activity.dispatchTouchEvent(event))
+                event.recycle()
+            }
         }
         try{
             ActivityScenario.launch<DriveWheelActivity>(Intent(context,DriveWheelActivity::class.java)).use{scenario->
@@ -118,19 +131,19 @@ class DriveWheelUiTest {
                     screenshot=preview(root)
                 }
                 screenshot?.let{savePreview("coccinelle-drive-wheel",it)}
-                var down=SystemClock.uptimeMillis();pointer(MotionEvent.ACTION_DOWN,start,down);SystemClock.sleep(2150)
+                var down=SystemClock.uptimeMillis();pointer(scenario,MotionEvent.ACTION_DOWN,start,down);SystemClock.sleep(2150)
                 instrument.waitForIdleSync()
                 scenario.onActivity{activity->assertNotNull(activity.findViewById<View>(android.R.id.content).findViewWithTag<View>("drive_drag_overlay"))}
-                pointer(MotionEvent.ACTION_UP,start,down);instrument.waitForIdleSync()
+                pointer(scenario,MotionEvent.ACTION_UP,start,down);instrument.waitForIdleSync()
                 assertTrue(launched.isEmpty())
-                down=SystemClock.uptimeMillis();pointer(MotionEvent.ACTION_DOWN,start,down);SystemClock.sleep(2150)
+                down=SystemClock.uptimeMillis();pointer(scenario,MotionEvent.ACTION_DOWN,start,down);SystemClock.sleep(2150)
                 instrument.waitForIdleSync()
                 var target=0f to 0f
                 scenario.onActivity{activity->
                     val root=activity.findViewById<View>(android.R.id.content)
                     target=center(root.findViewWithTag("drive_drag_choice_maps"))
                 }
-                pointer(MotionEvent.ACTION_MOVE,target,down);pointer(MotionEvent.ACTION_UP,target,down);instrument.waitForIdleSync()
+                pointer(scenario,MotionEvent.ACTION_MOVE,target,down);pointer(scenario,MotionEvent.ACTION_UP,target,down);instrument.waitForIdleSync()
                 assertEquals(listOf("maps"),launched)
             }
         }finally{DriveWheelTestHooks.resolve=null;DriveWheelTestHooks.launch=null}
