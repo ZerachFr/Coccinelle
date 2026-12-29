@@ -40,6 +40,7 @@ class BackupCompatibilityTest {
             .put("navSlots", JSONArray().put(JSONObject().put("index", 1).put("destinationId", "legacy-gps")))
             .put("lastPage", "nav").toString().toByteArray(Charsets.UTF_8)
         try {
+            DeckData.savePlaylists(context, listOf(Playlist("PL-legacy-test","Ancien nom", familyOverride = "tracks")))
             DeckData.setTheme(context, "matrix")
             DeckData.saveImprovementNotes(context, "Mon carnet actuel")
             BackupManager.restore(context, ByteArrayInputStream(legacy))
@@ -47,6 +48,7 @@ class BackupCompatibilityTest {
             assertEquals("Mon carnet actuel", DeckData.improvementNotes(context))
             val restored = DeckData.playlists(context).single()
             assertEquals("Liste JSON", restored.name)
+            assertEquals("tracks", restored.familyOverride)
             assertTrue(File(restored.imagePath).isFile)
             assertNotEquals("/other/device/cover.jpg", restored.imagePath)
             assertEquals(2, DeckData.destinations(context).size)
@@ -56,6 +58,7 @@ class BackupCompatibilityTest {
             DeckData.saveImprovementNotes(context, "Nouvelle note")
             BackupManager.restore(context, ByteArrayInputStream(roundTrip))
             assertEquals("Liste JSON", DeckData.playlists(context).single().name)
+            assertEquals("tracks", DeckData.playlists(context).single().familyOverride)
             assertEquals(2, DeckData.destinations(context).size)
             assertTrue(DeckData.improvementNotes(context).contains("Nouvelle note"))
             assertTrue(DeckData.improvementNotes(context).contains("Mon carnet actuel"))

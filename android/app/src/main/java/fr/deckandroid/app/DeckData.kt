@@ -20,7 +20,8 @@ data class Playlist(
     val localPlayerPackage: String = "",
     val localPlayerComponent: String = "",
     val localAudioPaths: List<String> = emptyList(),
-    val tags: List<String> = emptyList()
+    val tags: List<String> = emptyList(),
+    val familyOverride: String = "" // empty = automatic presentation-only classification
 )
 
 data class MusicSlot(val index: Int, val playlistId: String = "")
@@ -60,7 +61,8 @@ object DeckData {
                 lastPlayedAt = o.optLong("lastPlayedAt"), plays = o.optInt("plays"),
                 audioType = o.optString("audioType", "youtube"), localAudioPath = o.optString("localAudioPath"), externalUrl = o.optString("externalUrl"), localPlayerPackage = o.optString("localPlayerPackage"), localPlayerComponent = o.optString("localPlayerComponent"),
                 localAudioPaths = o.optJSONArray("localAudioPaths")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf(String::isNotBlank) } }.orEmpty(),
-                tags = normalizeTags(o.optJSONArray("tags")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty())
+                tags = normalizeTags(o.optJSONArray("tags")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()),
+                familyOverride = familyOverrideKey(o.optString("familyOverride"))
             )
         }.getOrNull()
     }
@@ -106,7 +108,7 @@ object DeckData {
         val catalogue = mergeTags(tagCatalogue(c), items.flatMap { it.tags })
         c.getSharedPreferences(PREFS, 0).edit().putString(TAG_CATALOGUE, JSONArray(catalogue).toString()).apply()
         writeArray(c, PLAYLISTS, JSONArray().apply {
-        items.forEach { p -> put(JSONObject().put("id", p.id).put("name", p.name).put("videoId", p.videoId).put("imagePath", p.imagePath).put("addedAt", p.addedAt).put("lastPlayedAt", p.lastPlayedAt).put("plays", p.plays).put("audioType", p.audioType).put("localAudioPath", p.localAudioPath).put("externalUrl", p.externalUrl).put("localPlayerPackage", p.localPlayerPackage).put("localPlayerComponent", p.localPlayerComponent).put("localAudioPaths", JSONArray(p.localAudioPaths)).put("tags", JSONArray(normalizeTags(p.tags)))) }
+        items.forEach { p -> put(JSONObject().put("id", p.id).put("name", p.name).put("videoId", p.videoId).put("imagePath", p.imagePath).put("addedAt", p.addedAt).put("lastPlayedAt", p.lastPlayedAt).put("plays", p.plays).put("audioType", p.audioType).put("localAudioPath", p.localAudioPath).put("externalUrl", p.externalUrl).put("localPlayerPackage", p.localPlayerPackage).put("localPlayerComponent", p.localPlayerComponent).put("localAudioPaths", JSONArray(p.localAudioPaths)).put("tags", JSONArray(normalizeTags(p.tags))).put("familyOverride", familyOverrideKey(p.familyOverride))) }
         })
     }
 

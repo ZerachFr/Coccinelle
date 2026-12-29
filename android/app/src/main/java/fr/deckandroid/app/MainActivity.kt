@@ -280,6 +280,11 @@ fun DeckApp(widgetRequest: Pair<String, Long>? = null, resumeSignal: Long = 0L) 
                 items = playlists, sort = sort, onSort = { sort = it },
                 onBack = { library = null }, onAdd = { addingPlaylist = true },
                 onEdit = { editingPlaylist = it },
+                onFamilyChange = { item, family ->
+                    val latest = DeckData.playlists(context)
+                    DeckData.savePlaylists(context, latest.map { if (it.id == item.id) it.copy(familyOverride = familyOverrideKey(family)) else it })
+                    reload()
+                },
                 onAssign = { p -> placingPlaylist = p },
                 onPin = { p -> DeckData.pinMusicWidget(context, p.id); scope.launch { DeckWidget().updateAll(context) }; Toast.makeText(context, "Playlist épinglée dans le widget compact.", Toast.LENGTH_SHORT).show() }
             )
@@ -652,7 +657,7 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
                         error = "Le titre n'a pas pu être récupéré automatiquement. Saisis un nom pour ce raccourci."
                     } else onSave(Playlist(id = listId, name = finalName, videoId = videoId, imagePath = imagePath,
                         addedAt = initial?.addedAt ?: System.currentTimeMillis(), lastPlayedAt = initial?.lastPlayedAt ?: 0,
-                        plays = initial?.plays ?: 0, audioType = "youtube", tags = selectedTags))
+                        plays = initial?.plays ?: 0, audioType = "youtube", tags = selectedTags, familyOverride = initial?.familyOverride.orEmpty()))
                 }
             } else if (name.isBlank()) {
                 error = "Donne un nom à ce raccourci."
@@ -672,7 +677,7 @@ private fun MusicEditorDialog(initial: Playlist?, onDismiss: () -> Unit, onSave:
                     externalUrl = if (audioType in setOf("audible", "tunein")) externalUrl.trim() else "",
                     localPlayerPackage = if (audioType in setOf("local", "local_playlist")) playerPackage else "",
                     localPlayerComponent = if (audioType in setOf("local", "local_playlist")) playerComponent else "",
-                    localAudioPaths = if (audioType == "local_playlist") localAudioPaths else emptyList(), tags = selectedTags))
+                    localAudioPaths = if (audioType == "local_playlist") localAudioPaths else emptyList(), tags = selectedTags, familyOverride = initial?.familyOverride.orEmpty()))
             }
         }) { Text(if (resolving) "Recherche…" else "Enregistrer") } },
         dismissButton = {
