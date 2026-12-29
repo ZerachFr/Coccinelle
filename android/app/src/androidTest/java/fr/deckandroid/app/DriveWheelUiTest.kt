@@ -213,7 +213,10 @@ class DriveWheelUiTest {
                     val density=activity.resources.displayMetrics.density
                     val width=(290*density).toInt();val height=(190*density).toInt()
                     widget.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY))
-                    widget.layout(0,0,width,height);widgetImage=preview(widget)
+                    widget.layout(0,0,width,height)
+                    val glyphs=listOf(R.id.drive_services_glyph,R.id.drive_gps_glyph,R.id.drive_vehicles_glyph,R.id.drive_networks_glyph,R.id.drive_find_glyph,R.id.drive_parking_glyph)
+                    assertTrue(glyphs.all{widget.findViewById<android.widget.ImageView>(it).drawable!=null})
+                    widgetImage=preview(widget)
                     // Both rings are real accessible selections, including the final network.
                     val target=root.findViewWithTag<View>("drive_app_lidl")
                     val origin=IntArray(2);activity.window.decorView.getLocationOnScreen(origin)

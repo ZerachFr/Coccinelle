@@ -9,7 +9,7 @@
             <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center">
                 <ImageView android:id="@+id/drive_services_icon1" android:layout_width="27dp" android:layout_height="27dp" android:layout_marginHorizontal="1dp" android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no"/>
                 <ImageView android:id="@+id/drive_services_icon2" android:layout_width="27dp" android:layout_height="27dp" android:layout_marginHorizontal="1dp" android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no"/>
-                <TextView android:id="@+id/drive_services_glyph" android:layout_width="wrap_content" android:layout_height="27dp" android:gravity="center" android:text="✦" android:textSize="21sp" android:textColor="@color/media_accent" android:importantForAccessibility="no"/>
+                <ImageView android:id="@+id/drive_services_glyph" android:layout_width="27dp" android:layout_height="27dp" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
             </LinearLayout>
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="Autres" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/media_text" android:maxLines="1" android:ellipsize="end" android:importantForAccessibility="no"/>
         </LinearLayout>
@@ -17,7 +17,7 @@
             <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center">
                 <ImageView android:id="@+id/drive_gps_icon1" android:layout_width="27dp" android:layout_height="27dp" android:layout_marginHorizontal="1dp" android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no"/>
                 <ImageView android:id="@+id/drive_gps_icon2" android:layout_width="27dp" android:layout_height="27dp" android:layout_marginHorizontal="1dp" android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no"/>
-                <TextView android:id="@+id/drive_gps_glyph" android:layout_width="wrap_content" android:layout_height="27dp" android:gravity="center" android:text="⌖" android:textSize="21sp" android:textColor="@color/media_accent" android:importantForAccessibility="no"/>
+                <ImageView android:id="@+id/drive_gps_glyph" android:layout_width="27dp" android:layout_height="27dp" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
             </LinearLayout>
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="GPS" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/media_text" android:maxLines="1" android:ellipsize="end" android:importantForAccessibility="no"/>
         </LinearLayout>
@@ -25,7 +25,7 @@
             <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center">
                 <ImageView android:id="@+id/drive_vehicles_icon1" android:layout_width="27dp" android:layout_height="27dp" android:layout_marginHorizontal="1dp" android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no"/>
                 <ImageView android:id="@+id/drive_vehicles_icon2" android:layout_width="27dp" android:layout_height="27dp" android:layout_marginHorizontal="1dp" android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no"/>
-                <TextView android:id="@+id/drive_vehicles_glyph" android:layout_width="wrap_content" android:layout_height="27dp" android:gravity="center" android:text="▣" android:textSize="21sp" android:textColor="@color/media_accent" android:importantForAccessibility="no"/>
+                <ImageView android:id="@+id/drive_vehicles_glyph" android:layout_width="27dp" android:layout_height="27dp" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
             </LinearLayout>
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="Véhicules" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/media_text" android:maxLines="1" android:ellipsize="end" android:importantForAccessibility="no"/>
         </LinearLayout>
@@ -36,7 +36,7 @@
             <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center">
                 <ImageView android:id="@+id/drive_networks_icon1" android:layout_width="27dp" android:layout_height="27dp" android:layout_marginHorizontal="1dp" android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no"/>
                 <ImageView android:id="@+id/drive_networks_icon2" android:layout_width="27dp" android:layout_height="27dp" android:layout_marginHorizontal="1dp" android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no"/>
-                <TextView android:id="@+id/drive_networks_glyph" android:layout_width="wrap_content" android:layout_height="27dp" android:gravity="center" android:text="⚡︎" android:textSize="21sp" android:textColor="@color/media_accent" android:importantForAccessibility="no"/>
+                <ImageView android:id="@+id/drive_networks_glyph" android:layout_width="27dp" android:layout_height="27dp" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
             </LinearLayout>
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="Recharge" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/media_text" android:maxLines="1" android:ellipsize="end" android:importantForAccessibility="no"/>
         </LinearLayout>
@@ -44,7 +44,7 @@
             <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center">
                 <ImageView android:id="@+id/drive_find_icon1" android:layout_width="27dp" android:layout_height="27dp" android:layout_marginHorizontal="1dp" android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no"/>
                 <ImageView android:id="@+id/drive_find_icon2" android:layout_width="27dp" android:layout_height="27dp" android:layout_marginHorizontal="1dp" android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no"/>
-                <TextView android:id="@+id/drive_find_glyph" android:layout_width="wrap_content" android:layout_height="27dp" android:gravity="center" android:text="⌕" android:textSize="21sp" android:textColor="@color/media_accent" android:importantForAccessibility="no"/>
+                <ImageView android:id="@+id/drive_find_glyph" android:layout_width="27dp" android:layout_height="27dp" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
             </LinearLayout>
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="Bornes" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/media_text" android:maxLines="1" android:ellipsize="end" android:importantForAccessibility="no"/>
         </LinearLayout>
@@ -52,7 +52,7 @@
             <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center">
                 <ImageView android:id="@+id/drive_parking_icon1" android:layout_width="27dp" android:layout_height="27dp" android:layout_marginHorizontal="1dp" android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no"/>
                 <ImageView android:id="@+id/drive_parking_icon2" android:layout_width="27dp" android:layout_height="27dp" android:layout_marginHorizontal="1dp" android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no"/>
-                <TextView android:id="@+id/drive_parking_glyph" android:layout_width="wrap_content" android:layout_height="27dp" android:gravity="center" android:text="P" android:textSize="21sp" android:textColor="@color/media_accent" android:importantForAccessibility="no"/>
+                <ImageView android:id="@+id/drive_parking_glyph" android:layout_width="27dp" android:layout_height="27dp" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
             </LinearLayout>
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="Parking" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/media_text" android:maxLines="1" android:ellipsize="end" android:importantForAccessibility="no"/>
         </LinearLayout>

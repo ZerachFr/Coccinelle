@@ -426,9 +426,19 @@ private class WheelRingView(context:Context,private val placement:WheelPlacement
 }
 /** Consistent 24-unit rounded line glyphs rather than a mixture of text and vendor logos. */
 private class DriveSectorIcon(context:Context,private val sector:DriveSector):View(context){
-    private val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{strokeWidth=1.75f;style=Paint.Style.STROKE;strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND}
     init{importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO}
-    override fun onDraw(canvas:Canvas){
+    override fun onDraw(canvas:Canvas){DriveSectorGlyph.draw(canvas,context,sector,width,height)}
+}
+
+/** Shared vector art also rendered to a small bitmap for the RemoteViews launcher. */
+internal object DriveSectorGlyph{
+    fun bitmap(context:Context,sector:DriveSector):android.graphics.Bitmap {
+        val size=(27*context.resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
+        val out=android.graphics.Bitmap.createBitmap(size,size,android.graphics.Bitmap.Config.ARGB_8888)
+        draw(Canvas(out),context,sector,size,size);return out
+    }
+    fun draw(canvas:Canvas,context:Context,sector:DriveSector,width:Int,height:Int){
+        val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{strokeWidth=1.75f;style=Paint.Style.STROKE;strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND}
         val scale=min(width,height)/24f
         canvas.save();canvas.translate((width-24*scale)/2,(height-24*scale)/2);canvas.scale(scale,scale)
         p.color=ContextCompat.getColor(context,R.color.media_accent)

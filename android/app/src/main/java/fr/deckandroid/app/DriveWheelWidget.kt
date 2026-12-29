@@ -40,6 +40,7 @@ internal object DriveWheelWidget {
                     if(bitmap!=null)setImageViewBitmap(view,bitmap)
                 }
                 setViewVisibility(cell.glyph,if(icons.isEmpty())View.VISIBLE else View.GONE)
+                if(icons.isEmpty())setImageViewBitmap(cell.glyph,DriveSectorGlyph.bitmap(context,cell.sector))
             }
             setContentDescription(R.id.drive_widget_center,"Ouvrir la roue de mobilité Coccinelle")
             setOnClickPendingIntent(R.id.drive_widget_center,pending(context,id,null))
