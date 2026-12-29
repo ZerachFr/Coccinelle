@@ -6,8 +6,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.os.Build
-import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
@@ -34,16 +32,15 @@ class DriveWheelUiTest {
         val encoded=android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP)
         val chunks=encoded.chunked(1800)
         chunks.forEachIndexed{i,chunk->android.util.Log.i("DriveWheelPreview","$name ${i+1}/${chunks.size} $chunk")}
-        if(Build.VERSION.SDK_INT>=31){
-            val fds=instrument.uiAutomation.executeShellCommandRw("sh -c 'cat > /data/local/tmp/$name.png'")
-            ParcelFileDescriptor.AutoCloseOutputStream(fds[1]).use{it.write(bytes)}
-            ParcelFileDescriptor.AutoCloseInputStream(fds[0]).use{it.readBytes()}
-        }
+        // No shell output dependency: the CI test report retains these log chunks.
     }
     private fun preview(view:View):ByteArray {
         val bitmap=Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
-        val out=ByteArrayOutputStream();bitmap.compress(Bitmap.CompressFormat.PNG,100,out);bitmap.recycle();return out.toByteArray()
+        val scale=minOf(1f,480f/view.width)
+        val resized=if(scale<1f)Bitmap.createScaledBitmap(bitmap,(view.width*scale).toInt(),(view.height*scale).toInt(),true)else bitmap
+        val out=ByteArrayOutputStream();resized.compress(Bitmap.CompressFormat.JPEG,78,out)
+        if(resized!==bitmap)resized.recycle();bitmap.recycle();return out.toByteArray()
     }
     @Test fun registeredWidgetInflatesAndOpensRealCategoryActivity() {
         val providers=AppWidgetManager.getInstance(context).getInstalledProvidersForPackage(context.packageName,android.os.Process.myUserHandle())
@@ -144,6 +141,9 @@ class DriveWheelUiTest {
                 var down=SystemClock.uptimeMillis();pointer(scenario,MotionEvent.ACTION_DOWN,start,down);SystemClock.sleep(2150)
                 instrument.waitForIdleSync()
                 awaitCenter(scenario,"drive_drag_choice_maps")
+                var radialPreview:ByteArray?=null
+                scenario.onActivity{activity->radialPreview=preview(activity.findViewById<View>(android.R.id.content))}
+                radialPreview?.let{savePreview("coccinelle-drive-radial",it)}
                 pointer(scenario,MotionEvent.ACTION_UP,start,down);instrument.waitForIdleSync()
                 assertTrue(launched.isEmpty())
                 down=SystemClock.uptimeMillis();pointer(scenario,MotionEvent.ACTION_DOWN,start,down);SystemClock.sleep(2150)
