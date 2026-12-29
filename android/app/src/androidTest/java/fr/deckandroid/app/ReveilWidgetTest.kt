@@ -130,14 +130,18 @@ class ReveilWidgetTest {
                     // AppWidgetHostView is measured directly; do not replace the Compose root.
                     val density=activity.resources.displayMetrics.density
                     val width=(280*density).toInt()
-                    val height=(190*density).toInt()
+                    val height=(320*density).toInt()
                     host.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
                         View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY))
                     host.layout(0,0,width,height)
                     val list=host.findViewById<ListView>(R.id.reveil_list)
                     assertNotNull(list)
                     assertTrue(list.adapter.count>=2)
-                    val item=list.adapter.getView(1,null,list)
+                    // An adapter.getView() result is detached and Android correctly refuses
+                    // its PendingIntent. Exercise a real child attached to the ListView.
+                    assertTrue(list.childCount>=2)
+                    val item=list.getChildAt(1)
+                    assertSame(list,item.parent)
                     assertTrue(list.performItemClick(item,1,list.adapter.getItemId(1)))
                 }
                 val end=SystemClock.elapsedRealtime()+5000
