@@ -6,6 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URI
 import java.time.Instant
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -35,6 +36,27 @@ internal object EpicCatalog {
         val urls=mappings.filter{ it.optString("pageType","").equals("productHome",true) }.mapNotNull { page(it.optString("pageSlug","")) }.distinct()
         return if(urls.size>1) null else urls.firstOrNull() ?: page(obj.optString("productSlug",""))
     }
+    /** Only artwork explicitly associated with the offer by Epic, from its own CDN. */
+    fun safeArt(value:String?):String? {
+        if(value.isNullOrBlank()||value.length>500)return null
+        return runCatching {
+            val u=URI(value)
+            if(u.scheme!="https" || u.host !in setOf("cdn1.epicgames.com","cdn2.epicgames.com","cdn.epicgames.com") ||
+                u.port!=-1 || u.rawUserInfo!=null || u.rawQuery!=null || u.rawFragment!=null ||
+                !Regex("/[a-zA-Z0-9_./-]{1,450}").matches(u.rawPath.orEmpty()) || u.rawPath.split('/').any{it==".."||it=="."}) null
+            else u.toASCIIString()
+        }.getOrNull()
+    }
+    private fun pcArt(e:JSONObject):String? {
+        val images=objList(e.optJSONArray("keyImages"))
+        return listOf("OfferImageWide","DieselStoreFrontWide","OfferImageTall").firstNotNullOfOrNull { type ->
+            images.filter{it.optString("type")==type}.mapNotNull{safeArt(it.optString("url"))}.distinct().singleOrNull()
+        }
+    }
+    private fun mobileArt(c:JSONObject):String? {
+        val media=c.optJSONObject("media") ?: return null
+        return listOf("card16x9","coverImage","card3x4").firstNotNullOfOrNull { safeArt(media.optJSONObject(it)?.optString("imageSrc")) }
+    }
     fun pc(payload:String,now:Instant):List<EpicOffer> {
         val elements=JSONObject(payload).getJSONObject("data").getJSONObject("Catalog").getJSONObject("searchStore").getJSONArray("elements")
         return elements.objects().mapNotNull { e ->
@@ -49,7 +71,7 @@ internal object EpicCatalog {
                 val discount=promo.optJSONObject("discountSetting")
                 if(start<=now && now<end && discount?.optString("discountType")=="PERCENTAGE" && zero(discount,"discountPercentage")) end else null
             }.minOrNull() ?: return@mapNotNull null
-            EpicOffer(key("PC","$namespace/$offerId",free),"PC",title,pcPage(e),free.toEpochMilli())
+            EpicOffer(key("PC","$namespace/$offerId",free),"PC",title,pcPage(e),free.toEpochMilli(),pcArt(e))
         }.distinctBy { it.key }.sortedBy { it.until }.take(20)
     }
     fun mobile(payload:String,now:Instant):List<EpicOffer> {
@@ -71,7 +93,7 @@ internal object EpicCatalog {
                     target?.optString("offerId")==offerId && target?.optString("sandboxId")==namespace) end else null
             }.minOrNull() ?: return@mapNotNull null
             val link=page(content.optJSONObject("mapping")?.optString("slug"))
-            EpicOffer(key("Android","$namespace/$offerId",active),"Android",title,link,active.toEpochMilli())
+            EpicOffer(key("Android","$namespace/$offerId",active),"Android",title,link,active.toEpochMilli(),mobileArt(content))
         }.distinctBy { it.key }.sortedBy { it.until }.take(20)
     }
     fun safeLink(url:String?):String? {
@@ -82,8 +104,8 @@ internal object EpicCatalog {
     fun fallback(platform:String)=if(platform=="PC") PC_HOME else MOBILE_HOME
     fun ownershipKey(offer:EpicOffer):String? = offer.url?.let { safeLink(it) }?.takeIf { it.startsWith("https://store.epicgames.com/fr/p/") }?.let { key(offer.platform,it,Instant.EPOCH) }
 }
-internal data class EpicOffer(val key:String,val platform:String,val title:String,val url:String?,val until:Long) {
-    fun json()=JSONObject().put("key",key).put("platform",platform).put("title",title).put("url",url ?: JSONObject.NULL).put("until",until)
+internal data class EpicOffer(val key:String,val platform:String,val title:String,val url:String?,val until:Long,val art:String?=null) {
+    fun json()=JSONObject().put("key",key).put("platform",platform).put("title",title).put("url",url ?: JSONObject.NULL).put("until",until).put("art",art ?: JSONObject.NULL)
     companion object {
         fun read(o:JSONObject):EpicOffer? {
             val key=o.optString("key")
@@ -91,7 +113,7 @@ internal data class EpicOffer(val key:String,val platform:String,val title:Strin
             val title=o.optString("title").take(180)
             val until=o.optLong("until")
             if(!Regex("[0-9a-f]{24}").matches(key)||platform !in setOf("PC","Android")||title.isBlank()||until<=0)return null
-            return EpicOffer(key,platform,title,EpicCatalog.safeLink(o.optString("url")),until)
+            return EpicOffer(key,platform,title,EpicCatalog.safeLink(o.optString("url")),until,EpicCatalog.safeArt(o.optString("art")))
         }
     }
 }

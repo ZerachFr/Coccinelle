@@ -37,13 +37,15 @@ class EpicGamesWidgetReceiver:AppWidgetProvider() {
     override fun onDisabled(context:Context){ if(!EpicGamesWidget.hasWidgets(context)) EpicGamesWidget.stop(context) }
     override fun onReceive(context:Context,intent:Intent){
         if(intent.action==EpicGamesWidget.REFRESH){EpicGamesWidget.request(context,true);return}
+        if(intent.action==EpicGamesWidget.ROW){EpicGamesWidget.handle(context,intent);return}
         super.onReceive(context,intent)
-        if(intent.action==Intent.ACTION_MY_PACKAGE_REPLACED){EpicGamesWidget.update(context);EpicGamesWidget.schedule(context)}
+        if(intent.action==Intent.ACTION_MY_PACKAGE_REPLACED){EpicGamesWidget.update(context);EpicGamesWidget.schedule(context);EpicGamesWidget.request(context,false)}
     }
 }
 internal object EpicGamesWidget {
     internal const val REFRESH="fr.deckandroid.app.EPIC_REFRESH"
     internal const val OPEN="fr.deckandroid.app.EPIC_OPEN"
+    internal const val ROW="fr.deckandroid.app.EPIC_ROW"
     internal const val KEY="epicOfferKey"
     internal const val OWN="epicManualOwned"
     private const val PERIODIC="coccinelle.epic.periodic"
@@ -83,7 +85,11 @@ internal object EpicGamesWidget {
     }
     private fun pending(c:Context,id:Int,kind:String)=PendingIntent.getActivity(c,id,
         Intent(c,EpicGamesOpenActivity::class.java).setAction(OPEN).setData(Uri.parse("coccinelle://epic/$kind/$id")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        PendingIntent.FLAG_UPDATE_CURRENT or if(kind=="row") PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE)
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    // Collection taps dispatch a broadcast. Ownership never starts an activity.
+    internal fun rowPending(c:Context,id:Int):PendingIntent=PendingIntent.getBroadcast(c,id,
+        Intent(c,EpicGamesWidgetReceiver::class.java).setAction(ROW).setData(Uri.parse("coccinelle://epic/row/$id")).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
     private fun rowId(key:String)=key.take(15).toLongOrNull(16)?:0L
     private fun deadline(until:Long):String=runCatching {
         Instant.ofEpochMilli(until).atZone(ZoneId.of("Europe/Paris")).format(DateTimeFormatter.ofPattern("d MMM · HH:mm",Locale.FRENCH))
@@ -92,14 +98,17 @@ internal object EpicGamesWidget {
         val owned=EpicCatalog.ownershipKey(offer)?.let{it in state.owned}==true
         val seen=offer.key in state.seen
         val muted=owned||seen
+        val art=EpicArt.get(c,offer)
         return RemoteViews(c.packageName,R.layout.epic_games_row).apply {
+            setViewVisibility(R.id.epic_art,if(art==null) View.GONE else View.VISIBLE)
+            if(art!=null){setImageViewBitmap(R.id.epic_art,art);setInt(R.id.epic_art,"setImageAlpha",if(muted) 65 else 240)}
             setTextViewText(R.id.epic_platform,offer.platform.uppercase(Locale.ROOT))
             setTextViewText(R.id.epic_title,offer.title)
-            setTextColor(R.id.epic_title,c.getColor(if(muted) R.color.media_muted else R.color.media_text))
-            setTextViewText(R.id.epic_detail,listOfNotNull("Jusqu’au "+deadline(offer.until),if(owned) "Acquis (manuel)" else if(seen) "Consulté" else null,if(offer.url==null) "Lien non vérifié" else null).joinToString(" · "))
+            setTextColor(R.id.epic_title,if(muted) 0xffc7cbd4.toInt() else 0xfff9fafb.toInt())
+            setTextViewText(R.id.epic_detail,listOfNotNull(deadline(offer.until),if(owned) "Acquis" else if(seen) "Consulté" else null,if(offer.url==null) "Lien non vérifié" else null).joinToString(" · "))
             setTextViewText(R.id.epic_owned,if(owned) "✓ Acquis" else "+ Acquis")
             setViewVisibility(R.id.epic_owned,if(EpicCatalog.ownershipKey(offer)!=null) View.VISIBLE else View.GONE)
-            setTextColor(R.id.epic_owned,c.getColor(if(owned) R.color.media_muted else R.color.media_text))
+            setTextColor(R.id.epic_owned,if(owned) 0xffb3e8cb.toInt() else 0xfff9fafb.toInt())
             setContentDescription(R.id.epic_open,offer.platform+". "+offer.title+(if(owned) ". Acquis selon ton indication." else if(seen) ". Consulté." else "")+". Ouvrir la fiche Epic.")
             setContentDescription(R.id.epic_owned,if(owned) "Retirer le statut déjà acquis : "+offer.title else "Marquer déjà acquis : "+offer.title)
             setOnClickFillInIntent(R.id.epic_open,Intent().putExtra(KEY,offer.key).putExtra(OWN,false))
@@ -108,7 +117,7 @@ internal object EpicGamesWidget {
     }
 
     private fun populate(c:Context,v:RemoteViews,id:Int,state:EpicState,now:Long){
-        v.setPendingIntentTemplate(R.id.epic_list,pending(c,id,"row"))
+        v.setPendingIntentTemplate(R.id.epic_list,rowPending(c,id))
         if(Build.VERSION.SDK_INT>=31){
             val rows=RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
             state.rows(now).forEach { rows.addItem(rowId(it.key),row(c,state,it)) }
@@ -128,6 +137,7 @@ internal object EpicGamesWidget {
     internal fun views(c:Context,id:Int,state:EpicState=EpicStore.read(c),now:Long=System.currentTimeMillis()):RemoteViews {
         val v=RemoteViews(c.packageName,R.layout.epic_games_widget)
         v.setTextViewText(R.id.epic_status,status(state.pc,"PC",now)+" · "+status(state.mobile,"Android",now))
+        v.setViewVisibility(R.id.epic_status,if(listOf(state.pc,state.mobile).all{!it.failure&&it.checked>0&&it.active(now).isNotEmpty()&&now>=it.blockedUntil}) View.GONE else View.VISIBLE)
         v.setTextViewText(R.id.epic_empty,if(state.pc.checked==0L&&state.mobile.checked==0L) "En attente des offres d’Epic." else "Aucune offre active affichable. Vérifie la boutique.")
         v.setOnClickPendingIntent(R.id.epic_pc,pending(c,id,"pc"))
         v.setOnClickPendingIntent(R.id.epic_mobile,pending(c,id,"mobile"))
@@ -146,8 +156,8 @@ internal object EpicGamesWidget {
         val manager=AppWidgetManager.getInstance(c);val state=EpicStore.read(c)
         ids(c).forEach { id -> runCatching {
             if(Build.VERSION.SDK_INT>=31){
-                val rows=RemoteViews(c.packageName,R.layout.epic_games_widget)
-                populate(c,rows,id,state,System.currentTimeMillis());manager.partiallyUpdateAppWidget(id,rows)
+                // Full update releases the previous artwork bitmap allocations.
+                manager.updateAppWidget(id,views(c,id,state))
             }else manager.notifyAppWidgetViewDataChanged(id,R.id.epic_list)
         }}
     }
@@ -155,23 +165,39 @@ internal object EpicGamesWidget {
     internal data class Target(val url:String?,val key:String?=null,val manual:Boolean=false,val fallback:Boolean=false)
     internal fun decode(intent:Intent,state:EpicState,now:Long):Target?{
         val uri=intent.data?:return null
-        if(intent.action!=OPEN||uri.scheme!="coccinelle"||uri.authority!="epic")return null
+        if(intent.action !in setOf(OPEN,ROW)||uri.scheme!="coccinelle"||uri.authority!="epic")return null
         val p=uri.pathSegments
-        if(p.size!=2||p[1].toIntOrNull()==null)return null
+        if(p.size!=2||p[1].toIntOrNull()==null|| (intent.action==ROW&&p[0]!="row"))return null
         return when(p[0]){
             "pc"->Target(EpicCatalog.PC_HOME)
             "mobile"->Target(EpicCatalog.MOBILE_HOME)
             "row"->{
                 val key=intent.getStringExtra(KEY)
                 val offer=state.rows(now).firstOrNull{it.key==key}?:return null
-                if(intent.getBooleanExtra(OWN,false)&&EpicCatalog.ownershipKey(offer)!=null)Target(null,offer.key,true)
-                else {
+                if(intent.getBooleanExtra(OWN,false)) {
+                    if(EpicCatalog.ownershipKey(offer)==null)return null
+                    Target(null,offer.key,true)
+                } else {
                     val url=EpicCatalog.safeLink(offer.url)
                     if(url==null)Target(EpicCatalog.fallback(offer.platform),fallback=true)
                     else Target(url,offer.key)
                 }
             }
             else->null
+        }
+    }
+    /** A local explicit widget broadcast, never launches anything for Acquis. */
+    internal fun handle(c:Context,intent:Intent){
+        val now=System.currentTimeMillis()
+        val target=decode(intent,EpicStore.read(c),now)
+        if(target==null)Toast.makeText(c,"Cette offre a expiré ou a changé.",Toast.LENGTH_SHORT).show()
+        else if(target.manual && target.key!=null){
+            if(EpicStore.toggleOwned(c,target.key,now))updateRows(c)
+        }else if(target.url!=null){
+            if(target.fallback)Toast.makeText(c,"Lien précis non vérifié : ouverture de la boutique.",Toast.LENGTH_SHORT).show()
+            if(navigate(c,target.url)){
+                if(target.key!=null && EpicStore.visit(c,target.key,now))updateRows(c)
+            }else Toast.makeText(c,"Impossible d’ouvrir Epic.",Toast.LENGTH_SHORT).show()
         }
     }
     @Volatile internal var navigate:(Context,String)->Boolean={c,url->
@@ -182,21 +208,11 @@ internal object EpicGamesWidget {
     }
 }
 
-/** Intent extras only contain local keys; no external URL can be injected. */
+/** Legacy direct activity (store header, and pre-update launchers). */
 class EpicGamesOpenActivity:Activity() {
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
-        val now=System.currentTimeMillis()
-        val target=EpicGamesWidget.decode(intent,EpicStore.read(this),now)
-        if(target==null)Toast.makeText(this,"Cette offre a expiré ou a changé.",Toast.LENGTH_SHORT).show()
-        else if(target.manual && target.key!=null){
-            if(EpicStore.toggleOwned(this,target.key,now))EpicGamesWidget.updateRows(this)
-        }else if(target.url!=null){
-            if(target.fallback)Toast.makeText(this,"Lien précis non vérifié : ouverture de la boutique.",Toast.LENGTH_SHORT).show()
-            if(EpicGamesWidget.navigate(this,target.url)){
-                if(target.key!=null && EpicStore.visit(this,target.key,now))EpicGamesWidget.updateRows(this)
-            }else Toast.makeText(this,"Impossible d’ouvrir Epic.",Toast.LENGTH_SHORT).show()
-        }
+        EpicGamesWidget.handle(this,intent)
         finish()
     }
 }
@@ -222,7 +238,11 @@ class EpicGamesWorker(c:Context,params:WorkerParameters):Worker(c,params){
         val pc=EpicFetch.load(claim.pc,now,"PC")
         if(isStopped||!EpicGamesWidget.hasWidgets(c))return Result.success()
         val mobile=EpicFetch.load(claim.mobile,now,"Android")
-        if(!isStopped){EpicStore.finish(c,claim.attempt,pc,mobile);EpicGamesWidget.update(c)}
+        if(!isStopped){
+            EpicStore.finish(c,claim.attempt,pc,mobile);EpicGamesWidget.update(c)
+            runCatching { EpicArt.update(c,pc.active(now.toEpochMilli())+mobile.active(now.toEpochMilli())) { isStopped||!EpicGamesWidget.hasWidgets(c) } }
+            if(!isStopped&&EpicGamesWidget.hasWidgets(c))EpicGamesWidget.update(c)
+        }
         return Result.success()
     }
 }

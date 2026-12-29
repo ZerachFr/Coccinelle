@@ -61,6 +61,22 @@ class EpicCatalogTest {
         assertNull(EpicCatalog.safeLink("https://store.epicgames.com/fr/p/game-a?redirect=evil"))
         assertEquals(EpicCatalog.PC_HOME,EpicCatalog.safeLink(EpicCatalog.PC_HOME))
     }
+    @Test fun onlyOfferAssociatedEpicArtworkAndLegacyCache() {
+        val wide="https://cdn1.epicgames.com/spt-assets/catalog/game-wide.jpg"
+        val tall="https://cdn2.epicgames.com/offer/test/game-tall.png"
+        val item=pcOffer("a","game-a","Game A").put("keyImages",JSONArray()
+            .put(JSONObject().put("type","OfferImageTall").put("url",tall))
+            .put(JSONObject().put("type","OfferImageWide").put("url",wide)))
+        val offer=EpicCatalog.pc(pcPayload(item),now).single()
+        assertEquals(wide,offer.art)
+        assertEquals(wide,EpicOffer.read(offer.json())!!.art)
+        val old=offer.json().apply{remove("art")}
+        assertNull(EpicOffer.read(old)!!.art)
+        val m=mobileOffer("a","game-android")
+        m.getJSONObject("content").put("media",JSONObject().put("card16x9",JSONObject().put("imageSrc",wide)))
+        assertEquals(wide,EpicCatalog.mobile(mobilePayload(module("freeGame","mobile-android-free-game",m)),now).single().art)
+        listOf("http://cdn1.epicgames.com/a.png","https://cdn1.epicgames.com.evil.example/a.png","https://cdn1.epicgames.com@evil.example/a.png","https://cdn1.epicgames.com/../a.png","https://cdn1.epicgames.com/a.png?track=1").forEach { assertNull(EpicCatalog.safeArt(it)) }
+    }
     @Test(expected=IllegalArgumentException::class) fun missingMobileModuleIsUnknownNotNoGames(){
         EpicCatalog.mobile(mobilePayload(module("featured","mobile-android",mobileOffer("one","game-a"))),now)
     }
