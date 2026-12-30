@@ -41,32 +41,81 @@ class NotionTasksActivity:Activity(){
         setContentView(scroll)
         root.addView(button("‹ Fermer"){finish()});root.addView(label(title,24f))
     }
-    private fun show(){
+    private fun addTask(container:LinearLayout,task:NotionTask){
+        val card=LinearLayout(this).apply{
+            orientation=LinearLayout.VERTICAL;setPadding(dp(13),dp(10),dp(13),dp(10))
+            background=android.graphics.drawable.GradientDrawable().apply{setColor(0xff263746.toInt());cornerRadius=dp(12).toFloat()}
+            isClickable=true;isFocusable=true
+            setOnClickListener{NotionTasksWidget.open(this@NotionTasksActivity,task)}
+        }
+        card.addView(label(task.title,18f).apply{setPadding(0,0,0,dp(3));setTypeface(typeface,android.graphics.Typeface.BOLD)})
+        val detail=listOf(task.status,task.date).filter{it.isNotBlank()}.joinToString(" · ")
+        if(detail.isNotEmpty())card.addView(label(detail,13f).apply{setPadding(0,0,0,0);setTextColor(0xff9ed5cd.toInt())})
+        container.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(7)})
+    }
+    private fun show(mode:String="today"){
         val connection=TaskVault.connection(this)
         if(connection==null){settings();return}
-        reset("Rechercher une tâche")
-        root.addView(label("Recherche dans la base Notion complète, tous statuts confondus."))
-        val search=input("Nom de la tâche");root.addView(search)
-        val info=label("");root.addView(info)
-        val results=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        reset("Mes tâches")
+        // The connection form remains protected; only task content may be captured.
+        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        val tabs=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+        listOf("today" to "À faire","active" to "En cours","search" to "Chercher").forEach{(key,title)->
+            tabs.addView(button(if(key==mode)"✓ "+title else title){show(key)}.apply{
+                textSize=12f;isAllCaps=false
+            },LinearLayout.LayoutParams(0,-2,1f))
+        }
+        root.addView(tabs)
+        root.addView(button("Paramètres de connexion"){settings()}.apply{isAllCaps=false;textSize=12f})
+        if(mode=="today"){
+            val snapshot=TaskVault.snapshot(this)
+            val info=label((if(snapshot.direct)"ToDo" else "Vue Notion")+" · "+snapshot.count+" tâches",16f)
+            root.addView(info)
+            if(snapshot.error.isNotBlank())root.addView(label(snapshot.error))
+            if(snapshot.limited)root.addView(label("Résultats limités : jusqu’à 100 tâches affichées."))
+            root.addView(button("↻ Actualiser"){
+                if(busy)return@button
+                busy=true;val g=generation;info.text="Actualisation…"
+                worker.execute{
+                    val result=runCatching{TaskApi(connection).today{Thread.currentThread().isInterrupted}}
+                    runOnUiThread{
+                        if(isFinishing||generation!=g)return@runOnUiThread
+                        busy=false
+                        if(TaskVault.connection(this)?.revision!=connection.revision){show();return@runOnUiThread}
+                        result.onSuccess{TaskVault.update(this,connection.revision,it);NotionTasksWidget.update(this);show()}
+                            .onFailure{info.text=TaskApi.message(it)}
+                    }
+                }
+            }.apply{isAllCaps=false})
+            if(snapshot.rows.isEmpty())root.addView(label(if(snapshot.checked==0L)"En attente de la première actualisation." else "Rien à faire pour l’instant."))
+            snapshot.rows.forEach{addTask(root,it)}
+            return
+        }
+        val search=if(mode=="search")input("Nom de la tâche") else null
+        if(search!=null){
+            root.addView(label("Recherche dans toute la base, y compris les tâches terminées."))
+            root.addView(search)
+        }else root.addView(label("Toutes les tâches à faire ou en cours, même au-delà de la vue du jour."))
+        val info=label("");val results=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         fun request(query:String,cursor:String?=null){
-            if(busy||query.isBlank())return
+            if(busy||(mode=="search"&&query.isBlank()))return
             busy=true;val g=generation
             if(cursor==null)results.removeAllViews()
-            info.text="Recherche…"
+            info.text=if(mode=="search")"Recherche…" else "Chargement…"
             worker.execute{
-                val found=runCatching{TaskApi(connection).search(query.take(150),cursor)}
+                val found=runCatching{
+                    val api=TaskApi(connection)
+                    if(mode=="active")api.active(cursor) else api.search(query.take(150),cursor)
+                }
                 runOnUiThread{
                     if(isFinishing||generation!=g)return@runOnUiThread
                     busy=false
                     if(TaskVault.connection(this)?.revision!=connection.revision){show();return@runOnUiThread}
                     found.onSuccess{(rows,next)->
                         info.text=if(rows.isEmpty()&&cursor==null)"Aucun résultat" else "Résultats Notion"+if(next!=null)" · suite disponible" else ""
-                        rows.forEach{task->
-                            results.addView(button(task.title+"\n"+listOf(task.status,task.date).filter{it.isNotBlank()}.joinToString(" · ")){NotionTasksWidget.open(this,task)})
-                        }
+                        rows.forEach{addTask(results,it)}
                         if(next!=null){
-                            val more=Button(this).apply{text="Afficher les résultats suivants"}
+                            val more=Button(this).apply{text="Afficher les résultats suivants";isAllCaps=false}
                             more.setOnClickListener{results.removeView(more);request(query,next)}
                             results.addView(more)
                         }
@@ -74,15 +123,12 @@ class NotionTasksActivity:Activity(){
                 }
             }
         }
-        root.addView(button("Rechercher"){request(search.text.toString().trim())})
-        root.addView(button("Paramètres de connexion"){settings()})
-        root.addView(results)
-        val snapshot=TaskVault.snapshot(this)
-        root.addView(label((if(snapshot.direct)"Règles ToDo directes" else "Vue du jour")+" · "+snapshot.count+" tâches"+if(snapshot.error.isNotBlank())" · "+snapshot.error else ""))
-        if(snapshot.limited)root.addView(label("Résultats limités : jusqu’à 100 tâches affichées."))
-        snapshot.rows.forEach{t->root.addView(button(t.title){NotionTasksWidget.open(this,t)})}
+        root.addView(button(if(mode=="search")"Rechercher" else "↻ Actualiser"){request(search?.text?.toString()?.trim().orEmpty())}.apply{isAllCaps=false})
+        root.addView(info);root.addView(results)
+        if(mode=="active")request("")
     }
     private fun settings(){
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         reset("Connexion Notion")
         val existing=TaskVault.connection(this)
         root.addView(label("Crée une connexion interne Notion en lecture seule et autorise uniquement la base de tâches et sa vue. Connexion directe à Notion, sans serveur intermédiaire. Jeton et cache chiffrés sur ce téléphone."))

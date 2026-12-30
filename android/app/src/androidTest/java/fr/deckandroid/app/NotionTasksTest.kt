@@ -49,6 +49,46 @@ class NotionTasksTest{
         }
         TaskVault.clear(c)
     }
+    @Test fun compactCardRotatesTitlesAndOneTaskStaysStatic(){
+        val first=NotionTask(task,"Première tâche","Actif","2026-12-30")
+        val second=NotionTask(source,"Deuxième tâche","Prévu","2026-12-31")
+        val now=System.currentTimeMillis()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync{
+            val parent=android.widget.FrameLayout(c)
+            val state=TaskSnapshot(listOf(first,second),2,now)
+            val root=NotionTasksWidget.views(c,42,state,true).apply(c,parent)
+            val flip=root.findViewById<android.widget.ViewFlipper>(R.id.notion_tasks_flipper)
+            assertEquals(2,flip.childCount)
+            assertEquals(5500,flip.flipInterval)
+            assertTrue(flip.isAutoStart)
+            assertEquals("Première tâche",(flip.currentView as android.widget.TextView).text.toString())
+            flip.showNext()
+            assertEquals("Deuxième tâche",(flip.currentView as android.widget.TextView).text.toString())
+            val single=NotionTasksWidget.views(c,42,TaskSnapshot(listOf(first),1,now),true).apply(c,parent)
+            assertEquals(android.view.View.GONE,single.findViewById<android.view.View>(R.id.notion_tasks_flipper).visibility)
+            assertEquals("Première tâche",single.findViewById<android.widget.TextView>(R.id.notion_tasks_static).text.toString())
+        }
+    }
+    @Test fun screenshotsAllowedForTasksButNotCredentials(){
+        TaskVault.clear(c)
+        try{
+            TaskVault.save(c,TaskConnection("ntn_fake-test-token","",source),TaskSnapshot(listOf(NotionTask(task,"Exemple","Actif","2026-12-30")),1,System.currentTimeMillis()))
+            androidx.test.core.app.ActivityScenario.launch(NotionTasksActivity::class.java).use{scenario->
+                scenario.onActivity{activity->
+                    val secure=android.view.WindowManager.LayoutParams.FLAG_SECURE
+                    assertEquals(0,activity.window.attributes.flags and secure)
+                    fun flatten(v:android.view.View):List<android.view.View>{
+                        if(v !is android.view.ViewGroup)return listOf(v)
+                        return listOf(v)+(0 until v.childCount).flatMap{flatten(v.getChildAt(it))}
+                    }
+                    val views=flatten(activity.findViewById(android.R.id.content))
+                    assertTrue(views.filterIsInstance<android.widget.TextView>().any{it.text.toString()=="Exemple"})
+                    views.filterIsInstance<android.widget.Button>().first{it.text.toString()=="Paramètres de connexion"}.performClick()
+                    assertEquals(secure,activity.window.attributes.flags and secure)
+                }
+            }
+        }finally{TaskVault.clear(c)}
+    }
     @Test fun viewIdOnlyAcceptsNotion(){
         assertEquals(source,TaskFormat.id(source.replace("-","")))
         assertEquals(source,TaskFormat.id("https://www.notion.so/page?v="+source))
