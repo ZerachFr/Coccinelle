@@ -90,7 +90,13 @@ class NotionTasksActivity:Activity(){
             isClickable=true;isFocusable=true
             setOnClickListener{NotionTasksWidget.open(this@NotionTasksActivity,task)}
         }
-        card.addView(label(task.title,18f).apply{setPadding(0,0,0,dp(3));setTypeface(typeface,android.graphics.Typeface.BOLD)})
+        val titleRow=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=android.view.Gravity.CENTER_VERTICAL}
+        TaskIcons.bitmap(task)?.let{image->
+            titleRow.addView(android.widget.ImageView(this).apply{setImageBitmap(image);scaleType=android.widget.ImageView.ScaleType.FIT_CENTER},
+                LinearLayout.LayoutParams(dp(26),dp(26)).apply{marginEnd=dp(8)})
+        }
+        titleRow.addView(label(task.title,18f).apply{setPadding(0,0,0,dp(3));setTypeface(typeface,android.graphics.Typeface.BOLD)},LinearLayout.LayoutParams(0,-2,1f))
+        card.addView(titleRow)
         val detail=listOf(task.status,task.date.let{date->runCatching{LocalDate.parse(date).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))}.getOrDefault(date)}).filter{it.isNotBlank()}.joinToString(" · ")
         if(detail.isNotEmpty())card.addView(label(detail,13f).apply{setPadding(0,0,0,0);setTextColor(0xff9ed5cd.toInt())})
         container.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(7)})

@@ -50,8 +50,8 @@ class NotionTasksTest{
         TaskVault.clear(c)
     }
     @Test fun compactCardRotatesTitlesAndOneTaskStaysStatic(){
-        val first=NotionTask(task,"Première tâche","Actif","2026-12-30")
-        val second=NotionTask(source,"Deuxième tâche","Prévu","2026-12-31")
+        val first=NotionTask(task,"Première tâche","Actif","2026-12-30",emoji="🐞")
+        val second=NotionTask(source,"Deuxième tâche","Prévu","2026-12-31",emoji="🥦")
         val now=System.currentTimeMillis()
         InstrumentationRegistry.getInstrumentation().runOnMainSync{
             val parent=android.widget.FrameLayout(c)
@@ -61,12 +61,16 @@ class NotionTasksTest{
             assertEquals(2,flip.childCount)
             assertEquals(5500,flip.flipInterval)
             assertTrue(flip.isAutoStart)
-            assertEquals("Première tâche",(flip.currentView as android.widget.TextView).text.toString())
+            assertEquals("Première tâche",flip.currentView.findViewById<android.widget.TextView>(R.id.notion_task_slide_title).text.toString())
+            val firstIcon=(flip.currentView.findViewById<android.widget.ImageView>(R.id.notion_task_slide_icon).drawable as android.graphics.drawable.BitmapDrawable).bitmap
             flip.showNext()
-            assertEquals("Deuxième tâche",(flip.currentView as android.widget.TextView).text.toString())
+            assertEquals("Deuxième tâche",flip.currentView.findViewById<android.widget.TextView>(R.id.notion_task_slide_title).text.toString())
+            val secondIcon=(flip.currentView.findViewById<android.widget.ImageView>(R.id.notion_task_slide_icon).drawable as android.graphics.drawable.BitmapDrawable).bitmap
+            assertFalse(firstIcon.sameAs(secondIcon))
             val single=NotionTasksWidget.views(c,42,TaskSnapshot(listOf(first),1,now),true).apply(c,parent)
             assertEquals(android.view.View.GONE,single.findViewById<android.view.View>(R.id.notion_tasks_flipper).visibility)
             assertEquals("Première tâche",single.findViewById<android.widget.TextView>(R.id.notion_tasks_static).text.toString())
+            assertTrue(firstIcon.sameAs((single.findViewById<android.widget.ImageView>(R.id.notion_tasks_icon).drawable as android.graphics.drawable.BitmapDrawable).bitmap))
         }
     }
     @Test fun screenshotsAllowedForTasksButNotCredentials(){
@@ -121,15 +125,31 @@ class NotionTasksTest{
             }
         }finally{TaskVault.clear(c)}
     }
+    @Test fun supportedIconsAndSafeFallback(){
+        val native=JSONObject("""{"type":"icon","icon":{"name":"pizza","color":"blue"}}""")
+        assertEquals("https://www.notion.so/icons/pizza_blue.svg",TaskIcons.url(native))
+        assertEquals("🐞",TaskIcons.emoji(JSONObject("""{"type":"emoji","emoji":"🐞"}""")))
+        assertEquals("",TaskIcons.url(JSONObject("""{"type":"external","external":{"url":"https://example.com/tracker.png"}}""")))
+        assertTrue(TaskIcons.allowed("https://s3-us-west-2.amazonaws.com/public.notion-static.com/example/image.png"))
+        assertFalse(TaskIcons.allowed("https://www.notion.so.evil.example/icons/pizza_blue.svg"))
+        assertFalse(TaskIcons.allowed("http://www.notion.so/icons/pizza_blue.svg"))
+        val svg="""<svg viewBox="0 0 24 24"><path fill="#123456" d="M2 2 H22 V22 H2 Z"/></svg>"""
+        val image=TaskIcons.nativeBitmap(svg.toByteArray())!!
+        assertEquals(32,image.width)
+        assertNotEquals(0,image.getPixel(16,16))
+        assertNull(TaskIcons.bitmap(NotionTask(task,"Sans icône","","")))
+        assertNull(TaskIcons.nativeBitmap("""<svg viewBox="0 0 24 24"><script>ignored</script><path d="M0 0"/></svg>""".toByteArray()))
+    }
     @Test fun viewIdOnlyAcceptsNotion(){
         assertEquals(source,TaskFormat.id(source.replace("-","")))
         assertEquals(source,TaskFormat.id("https://www.notion.so/page?v="+source))
         assertNull(TaskFormat.id("https://example.com/?v="+source))
     }
     @Test fun taskParsesOnlyChosenSource(){
-        val page=JSONObject("""{"object":"page","id":"$task","parent":{"type":"data_source_id","data_source_id":"$source"},"properties":{"Nom":{"type":"title","title":[{"plain_text":"Une "},{"plain_text":"tâche"}]},"Status":{"status":{"name":"Terminé"}},"Date":{"date":{"start":"2026-12-30"}}}}""")
+        val page=JSONObject("""{"object":"page","id":"$task","icon":{"type":"emoji","emoji":"📚"},"parent":{"type":"data_source_id","data_source_id":"$source"},"properties":{"Nom":{"type":"title","title":[{"plain_text":"Une "},{"plain_text":"tâche"}]},"Status":{"status":{"name":"Terminé"}},"Date":{"date":{"start":"2026-12-30"}}}}""")
         val row=TaskFormat.task(page,source)!!
         assertEquals("Une tâche",row.title)
+        assertEquals("📚",row.emoji)
         assertEquals("Terminé",row.status)
         assertEquals("2026-12-30",row.date)
         assertEquals("https://www.notion.so/"+task.replace("-",""),row.url)
@@ -160,7 +180,7 @@ class NotionTasksTest{
         TaskVault.clear(c)
         try{
             val conn=TaskConnection("fake-test-token",source,source)
-            val snapshot=TaskSnapshot(listOf(NotionTask(task,"Exemple","Actif","2026-12-30")),1,123)
+            val snapshot=TaskSnapshot(listOf(NotionTask(task,"Exemple","Actif","2026-12-30",emoji="📅")),1,123)
             TaskVault.save(c,conn,snapshot)
             assertEquals(conn,TaskVault.connection(c))
             assertEquals(snapshot,TaskVault.snapshot(c))
