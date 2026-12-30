@@ -1,0 +1,1 @@
+<TextView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/notion_task_title" android:layout_width="match_parent" android:layout_height="28dp" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp" android:textColor="#F4F7FF" android:textSize="13sp" android:maxLines="1" android:ellipsize="end"/>
