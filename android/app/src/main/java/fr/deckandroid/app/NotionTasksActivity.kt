@@ -2,6 +2,25 @@ package fr.deckandroid.app
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.DatePickerDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.os.Handler
+import android.os.Looper
+import android.text.TextWatcher
+import android.text.Editable
+import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
@@ -19,27 +38,50 @@ class NotionTasksActivity:Activity(){
     private lateinit var root:LinearLayout
     private var generation=0
     private var busy=false
+    private val uiHandler=Handler(Looper.getMainLooper())
+    private var writing=false
     private fun dp(value:Int)=(value*resources.displayMetrics.density).toInt()
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        show()
+        WindowCompat.setDecorFitsSystemWindows(window,false)
+        WindowCompat.getInsetsController(window,window.decorView).apply{isAppearanceLightStatusBars=false;isAppearanceLightNavigationBars=false}
+        if(intent.getStringExtra("mode")=="new")newTask() else show()
     }
     private fun label(text:String,size:Float=15f)=TextView(this).apply{
         this.text=text;textSize=size;setTextColor(0xffe6edf7.toInt());setPadding(0,dp(8),0,dp(8))
     }
-    private fun button(text:String,action:()->Unit)=Button(this).apply{this.text=text;setOnClickListener{action()}}
+    private fun background(color:Int,corner:Int=12)=GradientDrawable().apply{setColor(color);cornerRadius=dp(corner).toFloat()}
+    private fun button(text:String,action:()->Unit)=Button(this).apply{
+        this.text=text;isAllCaps=false;textSize=14f;setTextColor(0xffe6edf7.toInt())
+        background=RippleDrawable(ColorStateList.valueOf(0x337ce5ca),background(0xff283a48.toInt()),null)
+        minHeight=dp(42);minimumHeight=dp(42);minWidth=0;minimumWidth=0
+        setPadding(dp(12),dp(4),dp(12),dp(4))
+        layoutParams=LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)}
+        setOnClickListener{action()}
+    }
+    private fun accent(b:Button){b.background=RippleDrawable(ColorStateList.valueOf(0x33ffffff),background(0xff276359.toInt()),null);b.setTextColor(0xffe0fff4.toInt())}
     private fun input(hintText:String,secret:Boolean=false)=EditText(this).apply{
         hint=hintText;setSingleLine(true);setTextColor(0xfff5f7fb.toInt());setHintTextColor(0xffaeb9ca.toInt())
         inputType=InputType.TYPE_CLASS_TEXT or (if(secret)InputType.TYPE_TEXT_VARIATION_PASSWORD else InputType.TYPE_TEXT_VARIATION_URI) or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        setSingleLine(true)
+        setSingleLine(true);background=this@NotionTasksActivity.background(0xff273746.toInt());setPadding(dp(12),dp(10),dp(12),dp(10))
+        layoutParams=LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)}
     }
     private fun reset(title:String){
-        generation++;busy=false
+        generation++;busy=false;uiHandler.removeCallbacksAndMessages(null)
         root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(18),dp(10),dp(18),dp(16));setBackgroundColor(0xff18202c.toInt())}
-        val scroll=ScrollView(this).apply{addView(root);setBackgroundColor(0xff18202c.toInt())}
+        val scroll=ScrollView(this).apply{addView(root);setBackgroundColor(0xff18202c.toInt());clipToPadding=true}
         setContentView(scroll)
-        root.addView(button("‹ Fermer"){finish()});root.addView(label(title,24f))
+        ViewCompat.setOnApplyWindowInsetsListener(scroll){v,insets->
+            val bars=insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime=insets.getInsets(WindowInsetsCompat.Type.ime())
+            v.setPadding(bars.left,bars.top,bars.right,maxOf(bars.bottom,ime.bottom));insets
+        }
+        ViewCompat.requestApplyInsets(scroll)
+        val top=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=android.view.Gravity.CENTER_VERTICAL}
+        top.addView(button("‹"){if(!writing)finish()}.apply{contentDescription="Fermer";textSize=23f},LinearLayout.LayoutParams(dp(42),dp(42)))
+        top.addView(label(title,23f).apply{setTypeface(typeface,android.graphics.Typeface.BOLD);setPadding(dp(10),0,0,0)},LinearLayout.LayoutParams(0,-2,1f))
+        root.addView(top,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(14)})
     }
     private fun addTask(container:LinearLayout,task:NotionTask){
         val card=LinearLayout(this).apply{
@@ -49,7 +91,7 @@ class NotionTasksActivity:Activity(){
             setOnClickListener{NotionTasksWidget.open(this@NotionTasksActivity,task)}
         }
         card.addView(label(task.title,18f).apply{setPadding(0,0,0,dp(3));setTypeface(typeface,android.graphics.Typeface.BOLD)})
-        val detail=listOf(task.status,task.date).filter{it.isNotBlank()}.joinToString(" · ")
+        val detail=listOf(task.status,task.date.let{date->runCatching{LocalDate.parse(date).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))}.getOrDefault(date)}).filter{it.isNotBlank()}.joinToString(" · ")
         if(detail.isNotEmpty())card.addView(label(detail,13f).apply{setPadding(0,0,0,0);setTextColor(0xff9ed5cd.toInt())})
         container.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(7)})
     }
@@ -61,15 +103,18 @@ class NotionTasksActivity:Activity(){
         window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val tabs=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
         listOf("today" to "À faire","active" to "En cours","search" to "Chercher").forEach{(key,title)->
-            tabs.addView(button(if(key==mode)"✓ "+title else title){show(key)}.apply{
-                textSize=12f;isAllCaps=false
-            },LinearLayout.LayoutParams(0,-2,1f))
+            tabs.addView(button(title){show(key)}.apply{
+                textSize=13f;if(key==mode)accent(this)
+            },LinearLayout.LayoutParams(0,dp(42),1f).apply{marginEnd=dp(4)})
         }
         root.addView(tabs)
-        root.addView(button("Paramètres de connexion"){settings()}.apply{isAllCaps=false;textSize=12f})
+        val actions=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+        actions.addView(button("+ Ajouter"){newTask()}.apply{accent(this)},LinearLayout.LayoutParams(0,dp(42),1f).apply{marginEnd=dp(6)})
+        actions.addView(button("Paramètres de connexion"){settings()}.apply{textSize=11f},LinearLayout.LayoutParams(0,dp(42),1f))
+        root.addView(actions,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8);bottomMargin=dp(12)})
         if(mode=="today"){
             val snapshot=TaskVault.snapshot(this)
-            val info=label((if(snapshot.direct)"ToDo" else "Vue Notion")+" · "+snapshot.count+" tâches",16f)
+            val info=label((if(snapshot.direct)"ToDo" else "Vue Notion")+" · "+snapshot.count+(if(snapshot.count==1)" tâche" else " tâches"),16f)
             root.addView(info)
             if(snapshot.error.isNotBlank())root.addView(label(snapshot.error))
             if(snapshot.limited)root.addView(label("Résultats limités : jusqu’à 100 tâches affichées."))
@@ -127,11 +172,125 @@ class NotionTasksActivity:Activity(){
         root.addView(info);root.addView(results)
         if(mode=="active")request("")
     }
+    private fun newTask(initial:String=""){
+        val connection=TaskVault.connection(this)?:run{settings();return}
+        reset("Nouvelle tâche")
+        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        root.addView(label("1 · Recherche ou nom",16f))
+        val name=input("Nom de la tâche").apply{setText(initial)}
+        root.addView(name)
+        val info=label("Saisis quelques lettres pour vérifier si elle existe déjà.",13f);root.addView(info)
+        val matches=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};root.addView(matches)
+        val create=button("Continuer · Choisir la date"){dateStep(name.text.toString().trim())}.apply{isEnabled=false;accent(this)}
+        var sequence=0
+        fun lookup(){
+            val query=name.text.toString().trim()
+            val seq=++sequence;val g=generation
+            uiHandler.removeCallbacksAndMessages(null)
+            create.isEnabled=false;matches.removeAllViews()
+            if(query.isBlank()){info.text="Saisis le nom de la tâche.";return}
+            info.text="Recherche…"
+            uiHandler.postDelayed({
+                worker.execute{
+                    val found=runCatching{TaskApi(connection).search(query.take(150))}
+                    runOnUiThread{
+                        if(isFinishing||generation!=g||seq!=sequence)return@runOnUiThread
+                        found.onSuccess{(rows,next)->
+                            val exact=rows.any{it.title.equals(query,ignoreCase=true)}
+                            info.text=when{exact->"Cette tâche existe déjà.";rows.isEmpty()->"Aucune tâche correspondante.";else->"Tâches correspondantes"+if(next!=null)" · recherche à affiner" else ""}
+                            rows.take(20).forEach{addTask(matches,it)}
+                            create.isEnabled=!exact&&query.length<=250
+                        }.onFailure{info.text=TaskApi.message(it)+" · Impossible de vérifier les doublons."}
+                    }
+                }
+            },450)
+        }
+        name.addTextChangedListener(object:TextWatcher{
+            override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
+            override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){lookup()}
+            override fun afterTextChanged(s:Editable?){}
+        })
+        root.addView(create)
+        root.addView(button("Demander à ChatGPT"){assistantStep(name.text.toString().trim())})
+        root.addView(button("Retour aux tâches"){show()})
+        if(initial.isNotBlank())lookup()
+    }
+    private fun dateStep(title:String){
+        if(title.isBlank()||title.length>250){newTask(title);return}
+        reset("Nouvelle tâche")
+        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        root.addView(label("2 · Date",16f));root.addView(label(title,20f))
+        var date:LocalDate?=LocalDate.now()
+        val chosen=label("Date : "+date!!.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));root.addView(chosen)
+        root.addView(button("Choisir une date"){
+            val d=date?:LocalDate.now()
+            DatePickerDialog(this,{_,y,m,day->date=LocalDate.of(y,m+1,day);chosen.text="Date : "+date!!.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))},d.year,d.monthValue-1,d.dayOfMonth).show()
+        })
+        root.addView(button("Ne pas saisir de date"){date=null;chosen.text="Date : valeur du modèle par défaut"})
+        root.addView(button("Continuer"){confirmTask(title,date?.toString())}.apply{accent(this)})
+        root.addView(button("Retour"){newTask(title)})
+    }
+    private fun confirmTask(title:String,date:String?){
+        val connection=TaskVault.connection(this)?:run{settings();return}
+        reset("Confirmer")
+        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        root.addView(label("3 · Vérifier avant création",16f));root.addView(label(title,22f))
+        root.addView(label(if(date==null)"Date : valeur du modèle" else "Date : "+LocalDate.parse(date).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))))
+        root.addView(label("Le modèle par défaut de ta base Notion sera appliqué. Les autres champs et le contenu du modèle restent inchangés.",14f))
+        val info=label("");root.addView(info)
+        val confirm=button("Créer dans Notion"){
+            if(writing)return@button
+            writing=true;val g=generation;info.text="Vérification et création…"
+            worker.execute{
+                val result=runCatching{TaskApi(connection).createTask(title,date)}
+                runOnUiThread{
+                    writing=false
+                    if(isFinishing||generation!=g)return@runOnUiThread
+                    result.onSuccess{outcome->
+                        if(!outcome.existed)NotionTasksWidget.request(this)
+                        reset(if(outcome.existed)"Tâche existante" else "Tâche créée")
+                        root.addView(label(outcome.task.title,22f))
+                        root.addView(label(if(outcome.existed)"Cette tâche existe déjà : aucun doublon créé." else "Notion applique le modèle par défaut en arrière-plan."))
+                        root.addView(button("Ouvrir dans Notion"){NotionTasksWidget.open(this,outcome.task)}.apply{accent(this)})
+                        root.addView(button("Mes tâches"){show()})
+                    }.onFailure{
+                        info.text=TaskApi.message(it)+" Vérifie dans Notion avant de retenter une création."
+                    }
+                }
+            }
+        }
+        accent(confirm);root.addView(confirm);root.addView(button("Retour"){if(!writing)dateStep(title)})
+    }
+    private fun assistantStep(title:String){
+        val connection=TaskVault.connection(this)?:run{settings();return}
+        reset("Avec ChatGPT")
+        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        root.addView(label("Donne quelques informations : le résultat attendu, une date, un contexte…",15f))
+        val notes=EditText(this).apply{
+            hint="Ex. préparer le cours, avant vendredi…";setText(title);setTextColor(0xfff5f7fb.toInt())
+            setHintTextColor(0xffaeb9ca.toInt());background=this@NotionTasksActivity.background(0xff273747.toInt());setPadding(dp(12),dp(10),dp(12),dp(10))
+            minLines=4;gravity=android.view.Gravity.TOP
+            inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        root.addView(notes,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
+        root.addView(label("Coccinelle prépare ta demande, sans transmettre automatiquement tes tâches existantes ni ton jeton. Envoie-la dans ta conversation avec ChatGPT.",13f))
+        fun prompt()=notes.text.toString().trim().take(4000).let{n->
+            if(n.isBlank())"" else "Aide-moi à créer une tâche dans ma base Notion de suivi (celle de Coccinelle). Vérifie les doublons, reprends le modèle de tâche par défaut et complète le nom, la date et les champs utiles à partir des informations ci-dessous. Si une information essentielle manque, demande-la-moi avant de créer.\n\n"+n
+        }
+        root.addView(button("Partager la demande"){val msg=prompt();if(msg.isBlank()){notes.error="Ajoute quelques informations.";return@button}
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,msg),"Envoyer à ChatGPT"))
+        }.apply{accent(this)})
+        root.addView(button("Copier la demande"){val msg=prompt();if(msg.isBlank()){notes.error="Ajoute quelques informations.";return@button}
+            (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Demande de tâche",msg))
+            Toast.makeText(this,"Demande copiée. Colle-la dans notre conversation ChatGPT.",Toast.LENGTH_LONG).show()
+        })
+        root.addView(button("Retour"){newTask(title)})
+    }
     private fun settings(){
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         reset("Connexion Notion")
         val existing=TaskVault.connection(this)
-        root.addView(label("Crée une connexion interne Notion en lecture seule et autorise uniquement la base de tâches et sa vue. Connexion directe à Notion, sans serveur intermédiaire. Jeton et cache chiffrés sur ce téléphone."))
+        root.addView(label("Autorise uniquement la base de tâches et sa vue. Lecture pour consulter ; insertion pour créer une tâche à ta demande. Connexion directe à Notion, sans serveur intermédiaire. Jeton et cache chiffrés sur ce téléphone."))
         root.addView(label("1. Jeton interne Notion"))
         val token=input("Colle le jeton ici",true);token.importantForAutofill=View.IMPORTANT_FOR_AUTOFILL_NO;root.addView(token)
         root.addView(label("2. Identifiant de la source de données"))
@@ -186,5 +345,6 @@ class NotionTasksActivity:Activity(){
             })
         }
     }
-    override fun onDestroy(){generation++;worker.shutdownNow();super.onDestroy()}
+    @Deprecated("Activity back callback") override fun onBackPressed(){if(writing)Toast.makeText(this,"Création en cours…",Toast.LENGTH_SHORT).show() else super.onBackPressed()}
+    override fun onDestroy(){generation++;uiHandler.removeCallbacksAndMessages(null);worker.shutdownNow();super.onDestroy()}
 }

@@ -18,6 +18,7 @@
     android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out" android:animateFirstView="false"/>
   </FrameLayout>
  </LinearLayout>
- <TextView android:layout_width="14dp" android:layout_height="match_parent" android:gravity="center"
-  android:text="›" android:textSize="23sp" android:textColor="#8FE3CF" android:includeFontPadding="false"/>
+ <TextView android:id="@+id/notion_tasks_add" android:layout_width="38dp" android:layout_height="38dp" android:layout_marginStart="5dp" android:gravity="center"
+  android:background="@drawable/notion_tasks_plus_background" android:text="+" android:textSize="27sp" android:textColor="#B6F1DF"
+  android:includeFontPadding="false" android:contentDescription="Rechercher ou créer une tâche"/>
 </LinearLayout>

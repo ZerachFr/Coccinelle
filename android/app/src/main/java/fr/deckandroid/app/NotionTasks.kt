@@ -302,6 +302,35 @@ internal class TaskApi(private val connection:TaskConnection) {
         val next=if(result.optBoolean("has_more"))TaskFormat.id(result.optString("next_cursor")) else null
         return tasks to next
     }
+    data class WriteOutcome(val task:NotionTask,val existed:Boolean)
+    // Build the default-template request without duplicating any of the template content or defaults.
+    internal fun createBody(title:String,date:String?):JSONObject{
+        require(title.isNotBlank()&&title.length<=250)
+        if(date!=null)java.time.LocalDate.parse(date)
+        val properties=JSONObject().put("Nom",JSONObject().put("title",JSONArray().put(JSONObject()
+            .put("text",JSONObject().put("content",title)))))
+        if(date!=null)properties.put("Date",JSONObject().put("date",JSONObject().put("start",date)))
+        return JSONObject().put("parent",JSONObject().put("type","data_source_id").put("data_source_id",connection.source))
+            .put("properties",properties)
+            .put("template",JSONObject().put("type","default").put("timezone",java.time.ZoneId.systemDefault().id))
+    }
+    fun createTask(title:String,date:String?):WriteOutcome{
+        validateSource()
+        val clean=title.trim()
+        val body=createBody(clean,date)
+        // Recheck exact titles immediately before the single write. Never retry a write automatically.
+        val exact=JSONObject().put("page_size",5).put("filter",JSONObject().put("property","Nom")
+            .put("title",JSONObject().put("equals",clean)))
+        val result=call("data_sources/"+connection.source+"/query"+props("Nom","Status","Date","Echéance"),"Vérification du doublon",exact)
+        val matches=rows(result,"Résultats doublon")
+        if(matches.length()>0){
+            val existing=TaskFormat.task(matches.getJSONObject(0),connection.source,database,true)?:throw TaskApiException(0,"Vérification du doublon")
+            return WriteOutcome(existing,true)
+        }
+        val created=call("pages","Création avec modèle par défaut",body)
+        val pageId=TaskFormat.id(created.optString("id"))?:throw TaskApiException(0,"Création non confirmée")
+        return WriteOutcome(NotionTask(pageId,clean,"",date.orEmpty()),false)
+    }
     fun search(query:String,cursor:String?=null):Pair<List<NotionTask>,String?>{
         validateSource()
         val body=JSONObject().put("page_size",50).put("filter",JSONObject().put("property","Nom").put("title",JSONObject().put("contains",query)))

@@ -89,6 +89,38 @@ class NotionTasksTest{
             }
         }finally{TaskVault.clear(c)}
     }
+    @Test fun createUsesDefaultTemplateAndOnlyExplicitFields(){
+        val api=TaskApi(TaskConnection("ntn_fake-test-token","",source))
+        val body=api.createBody("Préparer un cours","2027-01-03")
+        assertEquals(source,body.getJSONObject("parent").getString("data_source_id"))
+        assertEquals("default",body.getJSONObject("template").getString("type"))
+        assertEquals("Préparer un cours",body.getJSONObject("properties").getJSONObject("Nom").getJSONArray("title")
+            .getJSONObject(0).getJSONObject("text").getString("content"))
+        assertEquals("2027-01-03",body.getJSONObject("properties").getJSONObject("Date").getJSONObject("date").getString("start"))
+        assertFalse(body.has("children"))
+        assertFalse(body.getJSONObject("properties").has("Status"))
+        assertFalse(api.createBody("Sans date",null).getJSONObject("properties").has("Date"))
+    }
+    @Test fun plusOpensCreationEntryWithoutAWrite(){
+        TaskVault.clear(c)
+        try{
+            TaskVault.save(c,TaskConnection("ntn_fake-test-token","",source),TaskSnapshot())
+            val intent=android.content.Intent(c,NotionTasksActivity::class.java).putExtra("mode","new")
+            androidx.test.core.app.ActivityScenario.launch<NotionTasksActivity>(intent).use{scenario->
+                scenario.onActivity{activity->
+                    fun flatten(v:android.view.View):List<android.view.View>{
+                        if(v !is android.view.ViewGroup)return listOf(v)
+                        return listOf(v)+(0 until v.childCount).flatMap{flatten(v.getChildAt(it))}
+                    }
+                    val views=flatten(activity.findViewById(android.R.id.content))
+                    assertTrue(views.filterIsInstance<android.widget.TextView>().any{it.text.toString()=="Nouvelle tâche"})
+                    val add=views.filterIsInstance<android.widget.Button>().first{it.text.toString().startsWith("Continuer")}
+                    assertFalse(add.isEnabled)
+                    assertTrue(views.filterIsInstance<android.widget.Button>().any{it.text.toString()=="Demander à ChatGPT"})
+                }
+            }
+        }finally{TaskVault.clear(c)}
+    }
     @Test fun viewIdOnlyAcceptsNotion(){
         assertEquals(source,TaskFormat.id(source.replace("-","")))
         assertEquals(source,TaskFormat.id("https://www.notion.so/page?v="+source))
