@@ -21,7 +21,7 @@ internal data class NotionTask(val id:String,val title:String,val status:String,
     val url get() = "https://www.notion.so/"+id.replace("-","")
     fun json()=JSONObject().put("id",id).put("title",title).put("status",status).put("date",date)
 }
-internal data class TaskSnapshot(val rows:List<NotionTask> = emptyList(),val count:Int=0,val checked:Long=0,val error:String="",val limited:Boolean=false)
+internal data class TaskSnapshot(val rows:List<NotionTask> = emptyList(),val count:Int=0,val checked:Long=0,val error:String="",val limited:Boolean=false,val direct:Boolean=false)
 internal object TaskFormat {
     fun id(raw:String):String? {
         val s=raw.trim()
@@ -34,22 +34,26 @@ internal object TaskFormat {
         if(!compact.matches(Regex("[0-9a-f]{32}")))return null
         return compact.substring(0,8)+"-"+compact.substring(8,12)+"-"+compact.substring(12,16)+"-"+compact.substring(16,20)+"-"+compact.substring(20)
     }
-    fun task(page:JSONObject,source:String):NotionTask?{
+    fun task(page:JSONObject,source:String,database:String?=null,fromSourceQuery:Boolean=false):NotionTask?{
         val pageId=id(page.optString("id"))?:return null
         val parent=page.optJSONObject("parent")?:return null
-        if(id(parent.optString("data_source_id"))!=source)return null
-        if(page.optBoolean("archived")||page.optBoolean("in_trash"))return null
+        val parentSource=id(parent.optString("data_source_id"))
+        val parentDb=id(parent.optString("database_id"))
+        if(parentSource!=source && !(parentSource==null && fromSourceQuery && database!=null && parentDb==database))return null
+        if(page.optBoolean("archived")||page.optBoolean("is_archived")||page.optBoolean("in_trash"))return null
         val properties=page.optJSONObject("properties")?:return null
         val names=properties.keys()
-        var title=""
+        var title="";var titlePresent=false
         while(names.hasNext()){
             val item=properties.optJSONObject(names.next())?:continue
             if(item.optString("type")=="title"){
+                titlePresent=true
                 val parts=item.optJSONArray("title")?:JSONArray()
                 title=(0 until parts.length()).joinToString(""){parts.optJSONObject(it)?.optString("plain_text").orEmpty()}
                 break
             }
         }
+        if(!titlePresent)return null
         val status=properties.optJSONObject("Status")?.optJSONObject("status")?.optString("name").orEmpty()
         val date=properties.optJSONObject("Echéance")?.optJSONObject("date")?.optString("start").orEmpty().ifEmpty {
             properties.optJSONObject("Date")?.optJSONObject("date")?.optString("start").orEmpty()
@@ -92,14 +96,14 @@ internal object TaskVault {
         val rows=(0 until a.length()).mapNotNull{a.optJSONObject(it)?.let{t->
             TaskFormat.id(t.optString("id"))?.let{id->NotionTask(id,t.optString("title"),t.optString("status"),t.optString("date"))}
         }}
-        return TaskSnapshot(rows,x.optInt("count"),x.optLong("checked"),x.optString("error"),x.optBoolean("limited"))
+        return TaskSnapshot(rows,x.optInt("count"),x.optLong("checked"),x.optString("error"),x.optBoolean("limited"),x.optBoolean("direct"))
     }
     @Synchronized fun save(c:Context,connection:TaskConnection,snapshot:TaskSnapshot){
         write(c,JSONObject().put("connection",JSONObject().put("token",connection.token).put("view",connection.view)
             .put("source",connection.source).put("revision",connection.revision)).put("snapshot",encode(snapshot)))
     }
     private fun encode(s:TaskSnapshot)=JSONObject().put("rows",JSONArray().apply{s.rows.forEach{put(it.json())}})
-        .put("count",s.count).put("checked",s.checked).put("error",s.error).put("limited",s.limited)
+        .put("count",s.count).put("checked",s.checked).put("error",s.error).put("limited",s.limited).put("direct",s.direct)
     @Synchronized fun update(c:Context,revision:String,s:TaskSnapshot){
         val x=read(c)
         if(x.optJSONObject("connection")?.optString("revision")!=revision)return
@@ -108,7 +112,34 @@ internal object TaskVault {
     @Synchronized fun clear(c:Context){file(c).delete()}
 }
 
-internal class TaskApiException(val code:Int):Exception()
+internal class TaskApiException(val code:Int,val stage:String="Connexion",val category:String=""):Exception()
+internal object TaskRules {
+    private fun property(name:String,type:String,key:String,value:String)=JSONObject().put("property",name).put(type,JSONObject().put(key,value))
+    private fun group(type:String,parts:List<JSONObject>)=JSONObject().put(type,JSONArray().apply{parts.forEach{put(it)}})
+    private fun date(key:String,value:java.time.LocalDate)=property("Date","date",key,value.toString())
+    // The source's active status groups are read from its current schema.
+    fun filters(today:java.time.LocalDate,active:List<String>):List<JSONObject>{
+        require(active.isNotEmpty())
+        val status=group("or",active.map{property("Status","status","equals",it)})
+        val branches=mutableListOf(listOf(date("on_or_before",today)),listOf(property("À faire dans...","select","equals","ASAP")))
+        for((name,days) in listOf("Dans la semaine" to 7L,"Dans le mois" to 30L,"Dans le trimestre" to 90L,"Dans l'année" to 365L)){
+            branches.add(listOf(property("À faire dans...","select","equals",name),date("on_or_after",today),date("on_or_before",today.plusDays(days))))
+        }
+        // "Dans la journée" is covered by Date <= today, including overdue tasks.
+        return branches.map { group("and",listOf(status)+it) }
+    }
+    fun sorts()=JSONArray().put(JSONObject().put("property","Importance").put("direction","ascending"))
+        .put(JSONObject().put("property","Date").put("direction","descending"))
+    data class Candidate(val task:NotionTask,val priority:Int,val start:String)
+    fun candidate(page:JSONObject,task:NotionTask,priorities:List<String>):Candidate{
+        val p=page.optJSONObject("properties")?:JSONObject()
+        val importance=p.optJSONObject("Importance")?.optJSONObject("select")?.optString("name").orEmpty()
+        val order=priorities.indexOf(importance).let{if(it<0)Int.MAX_VALUE else it}
+        val start=p.optJSONObject("Date")?.optJSONObject("date")?.optString("start").orEmpty()
+        return Candidate(task,order,start)
+    }
+    fun ordered(rows:Collection<Candidate>)=rows.sortedWith(compareBy<Candidate>{it.priority}.thenByDescending{it.start}.thenBy{it.task.id}).map{it.task}
+}
 internal class TaskApi(private val connection:TaskConnection) {
     companion object {
         private var nextRequest=0L
@@ -121,22 +152,29 @@ internal class TaskApi(private val connection:TaskConnection) {
         @Synchronized private fun pause(seconds:Long){
             nextRequest=maxOf(nextRequest,android.os.SystemClock.elapsedRealtime()+seconds.coerceIn(1,3600)*1000)
         }
-        fun message(e:Throwable)=when((e as? TaskApiException)?.code){
-            401->"Jeton Notion invalide ou expiré."
-            403,404->"Accès refusé : vérifie la connexion à la base et à la vue."
-            429->"Notion limite les consultations. Réessaie plus tard."
-            400->"Configuration incompatible avec cette vue Notion."
-            else->"Actualisation impossible. Vérifie la connexion."
+        fun message(e:Throwable):String{
+            val err=e as? TaskApiException?:return "Actualisation impossible. Vérifie la connexion."
+            val detail=if(err.code>0) " ("+err.stage+" · HTTP "+err.code+(if(err.category.isNotEmpty())" · "+err.category else "")+")" else " ("+err.stage+")"
+            return (when(err.code){
+                401->"Jeton Notion invalide ou expiré."
+                403,404->"Accès refusé : vérifie la connexion à la base et à la vue."
+                429->"Notion limite les consultations. Réessaie plus tard."
+                400->"Requête Notion incompatible."
+                0->"Réponse Notion incompatible avec la configuration."
+                else->"Actualisation impossible."
+            })+detail
         }
-        private const val PROPS="?filter_properties=Nom&filter_properties=Status&filter_properties=Date&filter_properties=%C3%89ch%C3%A9ance"
     }
-    private fun call(path:String,body:JSONObject?=null):JSONObject{
+    private var sourceVersion="2026-03-11"
+    private var schema:JSONObject?=null
+    private var database:String?=null
+    private fun call(path:String,stage:String,body:JSONObject?=null,version:String=sourceVersion):JSONObject{
         pace()
         val c=URL("https://api.notion.com/v1/"+path).openConnection() as HttpURLConnection
         try{
             c.instanceFollowRedirects=false;c.connectTimeout=10000;c.readTimeout=15000
             c.setRequestProperty("Authorization","Bearer "+connection.token)
-            c.setRequestProperty("Notion-Version","2026-12-01")
+            c.setRequestProperty("Notion-Version",version)
             c.setRequestProperty("Accept","application/json")
             if(body!=null){
                 c.requestMethod="POST";c.doOutput=true;c.setRequestProperty("Content-Type","application/json")
@@ -144,7 +182,13 @@ internal class TaskApi(private val connection:TaskConnection) {
             }
             val code=c.responseCode
             if(code==429)pause(c.getHeaderField("Retry-After")?.toLongOrNull()?:60)
-            if(code !in 200..299)throw TaskApiException(code)
+            if(code !in 200..299){
+                val category=runCatching {
+                    val raw=c.errorStream?.use{input->val b=ByteArray(8192);val n=input.read(b);if(n>0)b.copyOf(n) else ByteArray(0)}?:ByteArray(0)
+                    JSONObject(String(raw,Charsets.UTF_8)).optString("code")
+                }.getOrDefault("").takeIf{it.matches(Regex("[a-z_]{1,60}"))}.orEmpty()
+                throw TaskApiException(code,stage,category)
+            }
             val bytes=c.inputStream.use{input->
                 val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192)
                 while(true){val n=input.read(buffer);if(n<0)break;require(out.size()+n<=2_000_000);out.write(buffer,0,n)}
@@ -154,33 +198,85 @@ internal class TaskApi(private val connection:TaskConnection) {
         }finally{c.disconnect()}
     }
     fun validateSource(){
-        val source=call("data_sources/"+connection.source)
-        val properties=source.optJSONObject("properties")?:throw TaskApiException(400)
-        if(properties.optJSONObject("Nom")?.optString("type")!="title")throw TaskApiException(400)
+        if(schema!=null)return
+        val path="data_sources/"+connection.source
+        val source=try{call(path,"Source de données")}catch(e:TaskApiException){
+            if(e.code!=400)throw e
+            sourceVersion="2025-09-03"
+            call(path,"Source de données (API stable)")
+        }
+        val props=source.optJSONObject("properties")?:throw TaskApiException(0,"Schéma de la source")
+        if(props.optJSONObject("Nom")?.optString("type")!="title")throw TaskApiException(0,"Colonne Nom")
+        if(TaskFormat.id(source.optString("id"))!=connection.source)throw TaskApiException(0,"Identifiant de source")
+        schema=props
+        database=TaskFormat.id(source.optJSONObject("parent")?.optString("database_id").orEmpty())
     }
+    private fun props(vararg names:String):String{
+        val properties=schema?:throw TaskApiException(0,"Schéma manquant")
+        return names.mapNotNull{properties.optJSONObject(it)?.optString("id")?.takeIf{v->v.isNotBlank()}}
+            .joinToString("&",prefix="?"){ "filter_properties="+java.net.URLEncoder.encode(it,"UTF-8") }.takeUnless{it=="?"}.orEmpty()
+    }
+    private fun rows(result:JSONObject,stage:String):JSONArray=result.optJSONArray("results")?:throw TaskApiException(0,stage)
     fun today(stop:()->Boolean={false}):TaskSnapshot{
+        validateSource()
         if(stop())throw InterruptedException()
-        val result=call("views/"+connection.view+"/queries",JSONObject().put("page_size",100))
-        val entries=result.getJSONArray("results")
-        val rows=mutableListOf<NotionTask>()
+        if(connection.view.isBlank())return directToday(stop)
+        val result=call("views/"+connection.view+"/queries","Requête de la vue",JSONObject().put("page_size",100),"2026-12-01")
+        val entries=rows(result,"Résultats de la vue")
+        val tasks=mutableListOf<NotionTask>()
         for(i in 0 until entries.length()){
             if(stop())throw InterruptedException()
             val entry=entries.getJSONObject(i)
-            val id=TaskFormat.id(entry.optString("id"))?:throw TaskApiException(400)
-            val page=call("pages/"+id+PROPS)
-            val task=TaskFormat.task(page,connection.source)?:throw TaskApiException(400)
-            rows.add(task)
+            val id=TaskFormat.id(entry.optString("id"))?:throw TaskApiException(0,"Référence de tâche")
+            val page=call("pages/"+id+props("Nom","Status","Date","Echéance"),"Lecture d’une tâche",version="2026-12-01")
+            val task=TaskFormat.task(page,connection.source)?:throw TaskApiException(0,"Appartenance à la source ou propriétés de tâche")
+            tasks.add(task)
         }
-        val count=result.optInt("total_count",rows.size)
-        return TaskSnapshot(rows,count,System.currentTimeMillis(),limited=result.optBoolean("has_more")||result.optJSONObject("request_status")?.optString("type")=="incomplete")
+        val count=result.optInt("total_count",tasks.size)
+        return TaskSnapshot(tasks,count,System.currentTimeMillis(),limited=result.optBoolean("has_more")||result.optJSONObject("request_status")?.optString("type")=="incomplete")
+    }
+    private fun directToday(stop:()->Boolean):TaskSnapshot{
+        val propsSchema=schema?:throw TaskApiException(0,"Schéma manquant")
+        val status=propsSchema.optJSONObject("Status")?.optJSONObject("status")?:throw TaskApiException(0,"Colonne Status")
+        val options=status.optJSONArray("options")?:throw TaskApiException(0,"Options de statut")
+        val groups=status.optJSONArray("groups")?:throw TaskApiException(0,"Groupes de statut")
+        val accepted=mutableSetOf<String>()
+        for(i in 0 until groups.length()){
+            val g=groups.getJSONObject(i)
+            if(g.optString("name").lowercase() !in setOf("to-do","to do","in progress","à faire","en cours"))continue
+            val ids=g.optJSONArray("option_ids")?:continue
+            for(j in 0 until ids.length())accepted.add(ids.getString(j))
+        }
+        val active=(0 until options.length()).map{options.getJSONObject(it)}.filter{it.optString("id") in accepted}.map{it.getString("name")}
+        if(active.isEmpty())throw TaskApiException(0,"Groupes de statut actifs")
+        val importance=propsSchema.optJSONObject("Importance")?.optJSONObject("select")?.optJSONArray("options")?:throw TaskApiException(0,"Colonne Importance")
+        val priorities=(0 until importance.length()).map{importance.getJSONObject(it).getString("name")}
+        val path="data_sources/"+connection.source+"/query"+props("Nom","Status","Date","Echéance","Importance")
+        val tasks=linkedMapOf<String,TaskRules.Candidate>();var limited=false
+        val today=java.time.LocalDate.now(java.time.ZoneId.systemDefault())
+        for(filter in TaskRules.filters(today,active)){
+            if(stop())throw InterruptedException()
+            val body=JSONObject().put("page_size",100).put("filter",filter).put("sorts",TaskRules.sorts())
+            val result=call(path,"Règles ToDo directes",body)
+            if(result.optBoolean("has_more")||result.optJSONObject("request_status")?.optString("type")=="incomplete")limited=true
+            val entries=rows(result,"Résultats des règles")
+            for(i in 0 until entries.length()){
+                val page=entries.getJSONObject(i)
+                val task=TaskFormat.task(page,connection.source,database,true)?:throw TaskApiException(0,"Appartenance à la source")
+                tasks[task.id]=TaskRules.candidate(page,task,priorities)
+            }
+        }
+        val ordered=TaskRules.ordered(tasks.values)
+        return TaskSnapshot(ordered.take(100),ordered.size,System.currentTimeMillis(),limited=limited||ordered.size>100,direct=true)
     }
     fun search(query:String,cursor:String?=null):Pair<List<NotionTask>,String?>{
+        validateSource()
         val body=JSONObject().put("page_size",50).put("filter",JSONObject().put("property","Nom").put("title",JSONObject().put("contains",query)))
         if(cursor!=null)body.put("start_cursor",cursor)
-        val result=call("data_sources/"+connection.source+"/query"+PROPS,body)
-        val entries=result.getJSONArray("results")
-        val rows=(0 until entries.length()).mapNotNull{TaskFormat.task(entries.getJSONObject(it),connection.source)}
+        val result=call("data_sources/"+connection.source+"/query"+props("Nom","Status","Date","Echéance"),"Recherche dans la base",body)
+        val entries=rows(result,"Résultats de recherche")
+        val tasks=(0 until entries.length()).mapNotNull{TaskFormat.task(entries.getJSONObject(it),connection.source,database,true)}
         val next=if(result.optBoolean("has_more"))TaskFormat.id(result.optString("next_cursor")) else null
-        return rows to next
+        return tasks to next
     }
 }
