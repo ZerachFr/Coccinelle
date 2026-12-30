@@ -250,7 +250,7 @@ internal class TaskApi(private val connection:TaskConnection) {
         val count=result.optInt("total_count",tasks.size)
         return TaskSnapshot(tasks,count,System.currentTimeMillis(),limited=result.optBoolean("has_more")||result.optJSONObject("request_status")?.optString("type")=="incomplete")
     }
-    private fun directToday(stop:()->Boolean):TaskSnapshot{
+    private fun activeStatuses():List<String>{
         val propsSchema=schema?:throw TaskApiException(0,"Schéma manquant")
         val status=propsSchema.optJSONObject("Status")?.optJSONObject("status")?:throw TaskApiException(0,"Colonne Status")
         val options=status.optJSONArray("options")?:throw TaskApiException(0,"Options de statut")
@@ -264,6 +264,11 @@ internal class TaskApi(private val connection:TaskConnection) {
         }
         val active=(0 until options.length()).map{options.getJSONObject(it)}.filter{it.optString("id") in accepted}.map{it.getString("name")}
         if(active.isEmpty())throw TaskApiException(0,"Groupes de statut actifs")
+        return active
+    }
+    private fun directToday(stop:()->Boolean):TaskSnapshot{
+        val active=activeStatuses()
+        val propsSchema=schema?:throw TaskApiException(0,"Schéma manquant")
         val importance=propsSchema.optJSONObject("Importance")?.optJSONObject("select")?.optJSONArray("options")?:throw TaskApiException(0,"Colonne Importance")
         val priorities=(0 until importance.length()).map{importance.getJSONObject(it).getString("name")}
         val path="data_sources/"+connection.source+"/query"+props("Nom","Status","Date","Echéance","Importance")
@@ -283,6 +288,19 @@ internal class TaskApi(private val connection:TaskConnection) {
         }
         val ordered=TaskRules.ordered(tasks.values)
         return TaskSnapshot(ordered.take(100),ordered.size,System.currentTimeMillis(),limited=limited||ordered.size>100,direct=true)
+    }
+    fun active(cursor:String?=null):Pair<List<NotionTask>,String?>{
+        validateSource()
+        val filter=JSONObject().put("or",JSONArray().apply{activeStatuses().forEach{status->
+            put(JSONObject().put("property","Status").put("status",JSONObject().put("equals",status)))
+        }})
+        val body=JSONObject().put("page_size",50).put("filter",filter).put("sorts",TaskRules.sorts())
+        if(cursor!=null)body.put("start_cursor",cursor)
+        val result=call("data_sources/"+connection.source+"/query"+props("Nom","Status","Date","Echéance"),"Liste des tâches en cours",body)
+        val entries=rows(result,"Résultats des tâches en cours")
+        val tasks=(0 until entries.length()).mapNotNull{TaskFormat.task(entries.getJSONObject(it),connection.source,database,true)}
+        val next=if(result.optBoolean("has_more"))TaskFormat.id(result.optString("next_cursor")) else null
+        return tasks to next
     }
     fun search(query:String,cursor:String?=null):Pair<List<NotionTask>,String?>{
         validateSource()

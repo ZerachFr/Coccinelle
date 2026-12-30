@@ -71,33 +71,48 @@ internal object NotionTasksWidget {
     }
     fun views(c:Context,id:Int,s:TaskSnapshot=TaskVault.snapshot(c),connected:Boolean=TaskVault.connection(c)!=null):RemoteViews{
         val v=RemoteViews(c.packageName,R.layout.notion_tasks_widget)
-        v.setTextViewText(R.id.notion_tasks_header,header(s,connected))
-        v.setTextViewText(R.id.notion_tasks_empty,when {
-            !connected->"Connecter Notion avec la loupe"
-            s.error.isNotEmpty()->"Actualisation impossible"
-            s.checked==0L->"En attente d’actualisation"
-            else->"Aucune tâche dans la vue"
-        })
-        val search=Intent(c,NotionTasksActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val open=PendingIntent.getActivity(c,id,search,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        v.setOnClickPendingIntent(R.id.notion_tasks_search,open)
+        val rows=if(connected)s.rows else emptyList()
+        val stale=s.error.isNotEmpty()||(s.checked>0&&System.currentTimeMillis()-s.checked>60*60*1000)
+        val count=when{
+            !connected->"Tâches Notion"
+            s.checked==0L->"Tâches Notion"
+            stale->"Tâches · à actualiser"
+            else->(if(s.limited)"≥ " else "")+s.count+(if(s.count==1)" tâche à faire" else " tâches à faire")
+        }
+        v.setTextViewText(R.id.notion_tasks_header,count)
+        val open=PendingIntent.getActivity(c,id,Intent(c,NotionTasksActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .setData(Uri.parse("coccinelle://notion/tasks/"+id)),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        v.setOnClickPendingIntent(R.id.notion_tasks_card,open)
+        v.setOnClickPendingIntent(R.id.notion_tasks_icon,open)
+        v.setOnClickPendingIntent(R.id.notion_tasks_static,open)
         v.setOnClickPendingIntent(R.id.notion_tasks_header,open)
-        v.setOnClickPendingIntent(R.id.notion_tasks_empty,open)
-        val refresh=Intent(c,NotionTasksWidgetReceiver::class.java).setAction(REFRESH).setData(Uri.parse("coccinelle://notion/refresh/"+id))
-        v.setOnClickPendingIntent(R.id.notion_tasks_refresh,PendingIntent.getBroadcast(c,id,refresh,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-        val click=Intent(c,NotionTaskOpenActivity::class.java).setAction(OPEN).setData(Uri.parse("coccinelle://notion/open/"+id))
-        v.setPendingIntentTemplate(R.id.notion_tasks_list,PendingIntent.getActivity(c,id,click,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE))
-        if(Build.VERSION.SDK_INT>=31){
-            val rows=RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
-            if(connected)s.rows.forEach{rows.addItem(it.id.hashCode().toLong(),row(c,it))}
-            v.setRemoteAdapter(R.id.notion_tasks_list,rows.build())
-        }else v.setRemoteAdapter(R.id.notion_tasks_list,Intent(c,NotionTasksRowsService::class.java).setData(Uri.parse("coccinelle://notion/list/"+id)))
-        v.setEmptyView(R.id.notion_tasks_list,R.id.notion_tasks_empty)
+        v.removeAllViews(R.id.notion_tasks_flipper)
+        if(rows.size>1){
+            v.setViewVisibility(R.id.notion_tasks_static,android.view.View.GONE)
+            v.setViewVisibility(R.id.notion_tasks_flipper,android.view.View.VISIBLE)
+            rows.forEach{task->
+                val slide=RemoteViews(c.packageName,R.layout.notion_tasks_slide)
+                slide.setTextViewText(R.id.notion_task_slide_title,task.title)
+                slide.setOnClickPendingIntent(R.id.notion_task_slide_title,open)
+                slide.setContentDescription(R.id.notion_task_slide_title,task.title+". Voir toutes les tâches.")
+                v.addView(R.id.notion_tasks_flipper,slide)
+            }
+            v.setDisplayedChild(R.id.notion_tasks_flipper,0)
+        }else{
+            v.setViewVisibility(R.id.notion_tasks_flipper,android.view.View.GONE)
+            v.setViewVisibility(R.id.notion_tasks_static,android.view.View.VISIBLE)
+            v.setTextViewText(R.id.notion_tasks_static,rows.firstOrNull()?.title?:when{
+                !connected->"Connecter Notion"
+                s.error.isNotEmpty()->"Actualisation impossible"
+                s.checked==0L->"Actualisation en cours"
+                else->"Rien à faire pour l’instant"
+            })
+        }
         return v
     }
     fun update(c:Context){
         val m=AppWidgetManager.getInstance(c);val s=TaskVault.snapshot(c);val connected=TaskVault.connection(c)!=null
-        ids(c).forEach{id->runCatching{m.updateAppWidget(id,views(c,id,s,connected));if(Build.VERSION.SDK_INT<31)m.notifyAppWidgetViewDataChanged(id,R.id.notion_tasks_list)}}
+        ids(c).forEach{id->runCatching{m.updateAppWidget(id,views(c,id,s,connected))}}
     }
     fun open(c:Context,t:NotionTask){
         runCatching{c.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(t.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
