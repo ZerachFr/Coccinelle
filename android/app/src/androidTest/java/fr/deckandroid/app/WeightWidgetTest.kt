@@ -21,7 +21,7 @@ class WeightWidgetTest{
     val source="11111111-2222-3333-4444-555555555555"
     val template="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
     val row="11111111-aaaa-4444-aaaa-666666666666"
-    val connection=WeightConnection("ntn_fake-test-token",source,template)
+    private val connection=WeightConnection("ntn_fake-test-token",source,template)
     private fun children(v:View):List<View> = if(v !is ViewGroup)listOf(v) else listOf(v)+(0 until v.childCount).flatMap{children(v.getChildAt(it))}
     @Test fun exactDecimalAndRange(){
         assertEquals(702,WeightFormat.parse("70,2"))
