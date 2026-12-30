@@ -1,0 +1,16 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:id="@+id/weight_card" android:layout_width="match_parent" android:layout_height="match_parent"
+ android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="10dp" android:paddingEnd="10dp"
+ android:paddingTop="4dp" android:paddingBottom="4dp" android:background="@drawable/weight_widget_background">
+ <ImageView android:id="@+id/weight_icon" android:layout_width="36dp" android:layout_height="36dp"
+  android:src="@drawable/weight_scale_icon" android:scaleType="fitCenter" android:contentDescription="Suivi du poids"/>
+ <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical" android:layout_marginStart="10dp">
+  <TextView android:id="@+id/weight_header" android:layout_width="match_parent" android:layout_height="15dp" android:gravity="center_vertical"
+   android:textColor="#91E5C4" android:textSize="11sp" android:textStyle="bold" android:includeFontPadding="false" android:singleLine="true" android:ellipsize="end" android:text="SUIVI DU POIDS"/>
+  <TextView android:id="@+id/weight_value" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical"
+   android:textColor="#F4FFF9" android:textSize="23sp" android:textStyle="bold" android:includeFontPadding="false" android:singleLine="true" android:ellipsize="end" android:text="— kg"/>
+ </LinearLayout>
+ <TextView android:id="@+id/weight_plus" android:layout_width="38dp" android:layout_height="38dp" android:layout_marginStart="5dp" android:gravity="center"
+  android:background="@drawable/notion_tasks_plus_background" android:text="+" android:textSize="27sp" android:textColor="#B6F1DF"
+  android:includeFontPadding="false" android:contentDescription="Ajouter une mesure"/>
+</LinearLayout>

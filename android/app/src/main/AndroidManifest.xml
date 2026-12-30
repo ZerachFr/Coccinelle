@@ -111,6 +111,14 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/notion_tasks_widget_info"/>
         </receiver>
+        <activity android:name=".WeightActivity" android:exported="false" android:excludeFromRecents="true"/>
+        <receiver android:name=".WeightWidgetReceiver" android:exported="false" android:label="@string/widget_weight_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/weight_widget_info"/>
+        </receiver>
         <activity android:name=".EpicGamesOpenActivity" android:exported="false" android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay" />
         <service android:name=".EpicGamesRowsService" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false" />
         <receiver android:name=".EpicGamesWidgetReceiver" android:exported="false" android:label="@string/widget_epic_name">

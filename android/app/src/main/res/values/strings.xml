@@ -14,4 +14,6 @@
     <string name="widget_epic_description">Jeux offerts temporairement sur PC et Android ; liens directs et états consulté ou acquis déclarés localement.</string>
     <string name="widget_notion_tasks_name">Coccinelle – Tâches Notion</string>
     <string name="widget_notion_tasks_description">Tâches de ta vue Notion, défilantes, recherche et accès aux fiches en lecture seule.</string>
+    <string name="widget_weight_name">Coccinelle – Poids Notion</string>
+    <string name="widget_weight_description">Dernière mesure et saisie rapide. La mesure est visible sur l’écran d’accueil.</string>
 </resources>
