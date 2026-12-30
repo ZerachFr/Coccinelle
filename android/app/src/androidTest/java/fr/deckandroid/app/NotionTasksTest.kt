@@ -12,6 +12,43 @@ class NotionTasksTest{
     val c get()=InstrumentationRegistry.getInstrumentation().targetContext
     private val source="11111111-2222-3333-4444-555555555555"
     private val task="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+    @Test fun formUsesOnlyTwoFieldsByDefault(){
+        val credential="ntn_fake-test-token"
+        val validated=TaskInput.validate(" \u200B"+credential+"\n","\uFEFF"+source.replace("-","‐")+"\u200B","bad-view",false)
+        assertEquals(credential,validated.connection?.token)
+        assertEquals(source,validated.connection?.source)
+        assertEquals("",validated.connection?.view)
+        assertEquals("token",TaskInput.validate("",source,"",false).field)
+        assertEquals("source",TaskInput.validate(credential,"oops","",false).field)
+        assertEquals("view",TaskInput.validate(credential,source,"",true).field)
+        assertEquals(source,TaskInput.validate(credential,"collection://"+source,"",false).connection?.source)
+    }
+    @Test fun actualFormDistinguishesTheFields(){
+        TaskVault.clear(c)
+        androidx.test.core.app.ActivityScenario.launch(NotionTasksActivity::class.java).use{scenario->
+            scenario.onActivity{activity->
+                fun flatten(v:android.view.View):List<android.view.View>{
+                    if(v !is android.view.ViewGroup)return listOf(v)
+                    return listOf(v)+(0 until v.childCount).flatMap{flatten(v.getChildAt(it))}
+                }
+                val views=flatten(activity.findViewById(android.R.id.content))
+                val fields=views.filterIsInstance<android.widget.EditText>()
+                assertEquals(3,fields.size)
+                assertEquals(android.view.View.GONE,fields[2].visibility)
+                val confirm=views.filterIsInstance<android.widget.Button>().first{it.text.toString()=="Vérifier et connecter"}
+                fields[0].setText("ntn_fake-test-token")
+                fields[1].setText("source-invalide")
+                confirm.performClick()
+                assertTrue(fields[1].error.toString().startsWith("Source invalide"))
+                assertNull(fields[0].error)
+                fields[1].setText(source)
+                views.filterIsInstance<android.widget.CheckBox>().single().isChecked=true
+                confirm.performClick()
+                assertTrue(fields[2].error.toString().startsWith("Vue invalide"))
+            }
+        }
+        TaskVault.clear(c)
+    }
     @Test fun viewIdOnlyAcceptsNotion(){
         assertEquals(source,TaskFormat.id(source.replace("-","")))
         assertEquals(source,TaskFormat.id("https://www.notion.so/page?v="+source))

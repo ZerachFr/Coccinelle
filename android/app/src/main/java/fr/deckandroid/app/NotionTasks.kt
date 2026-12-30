@@ -23,14 +23,16 @@ internal data class NotionTask(val id:String,val title:String,val status:String,
 }
 internal data class TaskSnapshot(val rows:List<NotionTask> = emptyList(),val count:Int=0,val checked:Long=0,val error:String="",val limited:Boolean=false,val direct:Boolean=false)
 internal object TaskFormat {
+    fun cleanPaste(raw:String):String=raw.filterNot{it.isWhitespace()||Character.getType(it)==Character.FORMAT.toInt()}
+        .trim('”','“','"','\'','‘','’','`')
     fun id(raw:String):String? {
-        val s=raw.trim()
+        val s=cleanPaste(raw).removePrefix("collection://").removePrefix("view://")
         val candidate=if(s.startsWith("https://")) {
             val u=Uri.parse(s)
             if(u.host !in setOf("www.notion.so","notion.so","app.notion.com"))return null
             u.getQueryParameter("v")?:return null
         }else s
-        val compact=candidate.replace("-","").lowercase()
+        val compact=candidate.replace(Regex("[-‐‑‒–—−]"),"").lowercase()
         if(!compact.matches(Regex("[0-9a-f]{32}")))return null
         return compact.substring(0,8)+"-"+compact.substring(8,12)+"-"+compact.substring(12,16)+"-"+compact.substring(16,20)+"-"+compact.substring(20)
     }
@@ -59,6 +61,19 @@ internal object TaskFormat {
             properties.optJSONObject("Date")?.optJSONObject("date")?.optString("start").orEmpty()
         }
         return NotionTask(pageId,title.ifBlank{"Sans titre"}.take(250),status.take(80),date.take(10))
+    }
+}
+internal object TaskInput{
+    // Never echo a credential in an error or log. A blank token may reuse an existing encrypted token.
+    data class Validation(val connection:TaskConnection?=null,val field:String="",val message:String="")
+    fun validate(token:String,source:String,view:String,useView:Boolean,existingToken:String=""):Validation{
+        val secret=TaskFormat.cleanPaste(token).ifEmpty{existingToken}
+        if(secret.isBlank())return Validation(field="token",message="Jeton manquant. Colle le jeton interne Notion.")
+        if(secret.length !in 10..512)return Validation(field="token",message="Jeton incomplet ou trop long. Recopie le jeton depuis Notion.")
+        if(secret.any{it.code !in 33..126})return Validation(field="token",message="Le jeton contient un caractère non valide. Recopie-le depuis Notion.")
+        val src=TaskFormat.id(source)?:return Validation(field="source",message="Source invalide : identifiant de 32 caractères hexadécimaux, avec ou sans tirets.")
+        val v=if(useView) TaskFormat.id(view)?:return Validation(field="view",message="Vue invalide : renseigne son identifiant ou désactive le mode Vue.") else ""
+        return Validation(TaskConnection(secret,v,src))
     }
 }
 internal object TaskVault {
