@@ -20,6 +20,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
+import kotlin.math.roundToInt
 
 @RunWith(AndroidJUnit4::class)
 class DriveWheelUiTest {
@@ -45,7 +46,7 @@ class DriveWheelUiTest {
     @Test fun registeredWidgetInflatesAndOpensRealCategoryActivity() {
         val providers=AppWidgetManager.getInstance(context).getInstalledProvidersForPackage(context.packageName,android.os.Process.myUserHandle())
         val provider=providers.first{it.provider.className==DriveWheelWidgetReceiver::class.java.name}
-        assertEquals(4,provider.targetCellWidth);assertEquals(3,provider.targetCellHeight)
+        assertEquals(3,provider.targetCellWidth);assertEquals(3,provider.targetCellHeight)
         assertEquals(R.layout.drive_wheel_widget,provider.initialLayout)
         @Suppress("DEPRECATION")
         val info=context.packageManager.getPackageInfo(context.packageName,PackageManager.GET_SERVICES or PackageManager.GET_PERMISSIONS)
@@ -55,7 +56,7 @@ class DriveWheelUiTest {
             var capture:ByteArray?=null
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 scenario.onActivity{activity->
-                    val root=DriveWheelWidget.views(context,125).apply(activity,FrameLayout(activity))
+                    val root=DriveWheelWidget.viewsForSize(context,125,290f,190f).apply(activity,FrameLayout(activity))
                     val ids=listOf(R.id.drive_gps,R.id.drive_vehicles,R.id.drive_parking,R.id.drive_find,R.id.drive_networks,R.id.drive_services,R.id.drive_widget_center)
                     assertTrue(ids.all{root.findViewById<View>(it).isClickable})
                     val density=context.resources.displayMetrics.density
@@ -63,6 +64,9 @@ class DriveWheelUiTest {
                     root.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY))
                     root.layout(0,0,width,height)
                     assertTrue(ids.all{root.findViewById<View>(it).height>0})
+                    val wheel=root.findViewById<View>(R.id.drive_widget_disc)
+                    assertEquals(wheel.width,wheel.height)
+                    if(android.os.Build.VERSION.SDK_INT>=31)assertTrue(kotlin.math.abs((186*density).toInt()-wheel.width)<=1)
                     capture=preview(root)
                     assertTrue(root.findViewById<View>(R.id.drive_networks).performClick())
                 }
@@ -82,6 +86,43 @@ class DriveWheelUiTest {
             }
             capture?.let{savePreview("coccinelle-drive-widget",it)}
         }finally{instrument.removeMonitor(monitor)}
+    }
+    @Test fun radialWidgetFitsSquareAndRectangularSizesWithoutLosingActions(){
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity{activity->
+                val density=activity.resources.displayMetrics.density
+                for((w,h) in listOf(160f to 170f,190f to 190f,330f to 215f)){
+                    val host=DriveWheelWidget.viewsForSize(context,128,w,h).apply(activity,FrameLayout(activity))
+                    val width=(w*density).roundToInt();val height=(h*density).roundToInt()
+                    host.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY))
+                    host.layout(0,0,width,height)
+                    val wheel=host.findViewById<View>(R.id.drive_widget_disc)
+                    assertTrue(wheel.width>0);assertEquals(wheel.width,wheel.height)
+                    assertTrue(wheel.width<=minOf(width,height))
+                    if(android.os.Build.VERSION.SDK_INT>=31)assertTrue(kotlin.math.abs((DriveWheelWidget.diameter(w,h)*density).roundToInt()-wheel.width)<=1)
+                    assertNotNull(host.findViewById<android.widget.ImageView>(R.id.drive_widget_art).drawable)
+                    fun position(id:Int):Pair<Float,Float>{
+                        val item=host.findViewById<View>(id)
+                        assertTrue(item.isClickable&&item.width>0&&item.height>0)
+                        assertFalse(item.contentDescription.isNullOrBlank())
+                        var x=item.width/2f;var y=item.height/2f;var v:View?=item
+                        while(v!=null&&v!==wheel){x+=v.left;y+=v.top;v=v.parent as? View}
+                        assertTrue(x in 0f..wheel.width.toFloat()&&y in 0f..wheel.height.toFloat())
+                        return x to y
+                    }
+                    val center=position(R.id.drive_widget_center)
+                    val gps=position(R.id.drive_gps);val veh=position(R.id.drive_vehicles);val park=position(R.id.drive_parking)
+                    val find=position(R.id.drive_find);val net=position(R.id.drive_networks);val other=position(R.id.drive_services)
+                    assertTrue(gps.second<center.second&&find.second>center.second)
+                    assertTrue(veh.first>center.first&&veh.second<center.second&&park.first>center.first&&park.second>center.second)
+                    assertTrue(other.first<center.first&&other.second<center.second&&net.first<center.first&&net.second>center.second)
+                    assertTrue(kotlin.math.abs(gps.first-center.first)<=1&&kotlin.math.abs(find.first-center.first)<=1)
+                    if(w==190f&&h==190f)savePreview("coccinelle-radial-widget-3x3",preview(host))
+                }
+            }
+        }
+        assertNull(DriveWheelWidget.intent(context,1,null).getStringExtra(DriveWheelActivity.EXTRA_SECTOR))
+        for(sector in DriveSector.entries)assertEquals(sector.key,DriveWheelWidget.intent(context,1,sector).getStringExtra(DriveWheelActivity.EXTRA_SECTOR))
     }
     @Test fun realPickerAndOfficialResolutionStayInCurrentProfile(){
         val apps=DriveWheelApps(context)
@@ -242,7 +283,7 @@ class DriveWheelUiTest {
                     assertTrue(entries.all{root.findViewWithTag<View>("drive_app_${it.id}")?.isLaidOut==true})
                     assertEquals(android.content.res.Configuration.UI_MODE_NIGHT_YES,activity.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                     image=preview(root)
-                    val widget=DriveWheelWidget.views(context,127).apply(activity,FrameLayout(activity))
+                    val widget=DriveWheelWidget.viewsForSize(context,127,290f,190f).apply(activity,FrameLayout(activity))
                     val density=activity.resources.displayMetrics.density
                     val width=(290*density).toInt();val height=(190*density).toInt()
                     widget.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY))

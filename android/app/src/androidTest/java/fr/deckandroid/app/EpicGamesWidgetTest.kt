@@ -115,7 +115,7 @@ class EpicGamesWidgetTest {
                 val art=normal.findViewById<ImageView>(R.id.epic_art)
                 assertEquals(View.VISIBLE,art.visibility);assertEquals(240,art.imageAlpha)
                 val muted=EpicGamesWidget.row(c,EpicState(seen=setOf(game.key)),game).apply(c,parent)
-                assertEquals(65,muted.findViewById<ImageView>(R.id.epic_art).imageAlpha)
+                assertEquals(190,muted.findViewById<ImageView>(R.id.epic_art).imageAlpha)
                 val noImage=EpicGamesWidget.row(c,EpicState(),game.copy(art=null)).apply(c,parent)
                 assertEquals(View.GONE,noImage.findViewById<ImageView>(R.id.epic_art).visibility)
             }

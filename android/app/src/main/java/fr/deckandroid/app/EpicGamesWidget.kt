@@ -101,7 +101,7 @@ internal object EpicGamesWidget {
         val art=EpicArt.get(c,offer)
         return RemoteViews(c.packageName,R.layout.epic_games_row).apply {
             setViewVisibility(R.id.epic_art,if(art==null) View.GONE else View.VISIBLE)
-            if(art!=null){setImageViewBitmap(R.id.epic_art,art);setInt(R.id.epic_art,"setImageAlpha",if(muted) 65 else 240)}
+            if(art!=null){setImageViewBitmap(R.id.epic_art,art);setInt(R.id.epic_art,"setImageAlpha",if(muted) 190 else 240)}
             setTextViewText(R.id.epic_platform,offer.platform.uppercase(Locale.ROOT))
             setTextViewText(R.id.epic_title,offer.title)
             setTextColor(R.id.epic_title,if(muted) 0xffc7cbd4.toInt() else 0xfff9fafb.toInt())
