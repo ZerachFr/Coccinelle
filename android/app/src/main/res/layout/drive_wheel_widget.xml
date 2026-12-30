@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@android:color/transparent">
+    <FrameLayout android:id="@+id/drive_widget_disc" android:layout_width="156dp" android:layout_height="156dp" android:layout_gravity="center">
+        <ImageView android:id="@+id/drive_widget_art" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:src="@drawable/drive_widget_wheel" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal">
+            <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="37" android:orientation="vertical">
+                <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="14" android:importantForAccessibility="no"/>
+                <LinearLayout android:id="@+id/drive_services" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="36"
+                    android:orientation="vertical" android:gravity="center" android:paddingStart="6dp">
+                    <ImageView android:id="@+id/drive_services_glyph" android:layout_width="23dp" android:layout_height="23dp" android:src="@drawable/drive_widget_services"
+                        android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+                    <TextView android:id="@+id/drive_services_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:gravity="center" android:text="Autres" android:textSize="10sp" android:textStyle="bold" android:textColor="@color/media_text" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:importantForAccessibility="no"/>
+                </LinearLayout>
+                <LinearLayout android:id="@+id/drive_networks" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="36"
+                    android:orientation="vertical" android:gravity="center" android:paddingStart="6dp">
+                    <ImageView android:id="@+id/drive_networks_glyph" android:layout_width="23dp" android:layout_height="23dp" android:src="@drawable/drive_widget_networks"
+                        android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+                    <TextView android:id="@+id/drive_networks_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:gravity="center" android:text="Recharge" android:textSize="10sp" android:textStyle="bold" android:textColor="@color/media_text" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:importantForAccessibility="no"/>
+                </LinearLayout>
+                <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="14" android:importantForAccessibility="no"/>
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="26" android:orientation="vertical">
+                <LinearLayout android:id="@+id/drive_gps" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="33"
+                    android:orientation="vertical" android:gravity="center">
+                    <ImageView android:id="@+id/drive_gps_glyph" android:layout_width="23dp" android:layout_height="23dp" android:src="@drawable/drive_widget_gps"
+                        android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+                    <TextView android:id="@+id/drive_gps_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:gravity="center" android:text="GPS" android:textSize="10sp" android:textStyle="bold" android:textColor="@color/media_text" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:importantForAccessibility="no"/>
+                </LinearLayout>
+                <LinearLayout android:id="@+id/drive_widget_center" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="34"
+                    android:orientation="vertical" android:gravity="center">
+                    <ImageView android:id="@+id/drive_widget_mascot" android:layout_width="26dp" android:layout_height="26dp" android:src="@mipmap/ic_launcher"
+                        android:background="@drawable/drive_widget_hub" android:clipToOutline="true" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+                    <TextView android:id="@+id/drive_widget_center_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:gravity="center" android:text="Roue" android:textSize="9sp" android:textColor="@color/media_text" android:textStyle="bold" android:includeFontPadding="false" android:importantForAccessibility="no"/>
+                </LinearLayout>
+                <LinearLayout android:id="@+id/drive_find" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="33"
+                    android:orientation="vertical" android:gravity="center">
+                    <ImageView android:id="@+id/drive_find_glyph" android:layout_width="23dp" android:layout_height="23dp" android:src="@drawable/drive_widget_find"
+                        android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+                    <TextView android:id="@+id/drive_find_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:gravity="center" android:text="Bornes" android:textSize="10sp" android:textStyle="bold" android:textColor="@color/media_text" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:importantForAccessibility="no"/>
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="37" android:orientation="vertical">
+                <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="14" android:importantForAccessibility="no"/>
+                <LinearLayout android:id="@+id/drive_vehicles" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="36"
+                    android:orientation="vertical" android:gravity="center" android:paddingEnd="6dp">
+                    <ImageView android:id="@+id/drive_vehicles_glyph" android:layout_width="23dp" android:layout_height="23dp" android:src="@drawable/drive_widget_vehicles"
+                        android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+                    <TextView android:id="@+id/drive_vehicles_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:gravity="center" android:text="Véhicules" android:textSize="10sp" android:textStyle="bold" android:textColor="@color/media_text" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:importantForAccessibility="no"/>
+                </LinearLayout>
+                <LinearLayout android:id="@+id/drive_parking" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="36"
+                    android:orientation="vertical" android:gravity="center" android:paddingEnd="6dp">
+                    <ImageView android:id="@+id/drive_parking_glyph" android:layout_width="23dp" android:layout_height="23dp" android:src="@drawable/drive_widget_parking"
+                        android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+                    <TextView android:id="@+id/drive_parking_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:gravity="center" android:text="Parking" android:textSize="10sp" android:textStyle="bold" android:textColor="@color/media_text" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:importantForAccessibility="no"/>
+                </LinearLayout>
+                <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="14" android:importantForAccessibility="no"/>
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+</FrameLayout>

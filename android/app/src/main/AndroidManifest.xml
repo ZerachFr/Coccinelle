@@ -1,4 +1,56 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <!-- Exact packages in the mobility wheel: targeted visibility; no QUERY_ALL_PACKAGES. -->
+        <package android:name="com.google.android.apps.maps" />
+        <package android:name="com.waze" />
+        <package android:name="com.iternio.abrpapp" />
+        <package android:name="com.hyundai.oneapp.eu" />
+        <package android:name="com.kia.oneapp.eu" />
+        <package android:name="net.easypark.android" />
+        <package android:name="com.paybyphone" />
+        <package android:name="com.iemgroup.v2.prestopark" />
+        <package android:name="com.opngo.live" />
+        <package android:name="fr.chargeprice.app" />
+        <package android:name="com.chargemap_beta.android" />
+        <package android:name="com.roole.roolemap" />
+        <package android:name="com.enredats.electromaps" />
+        <package android:name="com.electra.app" />
+        <package android:name="com.atlante.charging" />
+        <package android:name="com.cleevio.ionity.android.app" />
+        <package android:name="com.engie.vianeo" />
+        <package android:name="energy.octopus.electricjuice.android" />
+        <package android:name="es.easycharger.app" />
+        <package android:name="nl.fastned.my" />
+        <package android:name="com.totalenergies.chargeplus" />
+        <package android:name="com.izivia.izivia" />
+        <package android:name="leclerc.siplec.charge_e_lec" />
+        <package android:name="com.evzen.app" />
+        <package android:name="com.sii.asf" />
+        <package android:name="com.macif.mobile.application.android" />
+        <package android:name="com.andcharge" />
+        <package android:name="com.teslamotors.tesla" />
+        <package android:name="com.lidl.eci.lidlplus" />
+        <!-- Local launcher chooser, queried only in response to explicit association. -->
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+        <package android:name="com.google.android.apps.youtube.music" />
+        <package android:name="com.google.android.apps.chromecast.app" />
+        <package android:name="com.shazam.android" />
+        <package android:name="au.com.shiftyjelly.pocketcasts" />
+        <package android:name="com.audible.application" />
+        <package android:name="tunein.player" />
+        <package android:name="radiotime.player" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="audio/*" />
+        </intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="application/vnd.apple.mpegurl" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="application/x-mpegurl" /></intent>
+    </queries>
     <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:allowBackup="true"
@@ -7,8 +59,18 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
         <activity
             android:name=".MainActivity"
+            android:launchMode="singleTask"
             android:exported="true"
             android:screenOrientation="unspecified">
             <intent-filter>
@@ -16,6 +78,67 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".DriveWheelActivity" android:exported="false" />
+        <receiver android:name=".DriveWheelWidgetReceiver" android:exported="false" android:label="@string/widget_drive_wheel_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.CONFIGURATION_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/drive_wheel_widget_info" />
+        </receiver>
+        <activity android:name=".WidgetAudioActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+        <activity android:name=".MediaWidgetSettingsActivity" android:exported="false" />
+        <activity android:name=".MediaWidgetActionActivity" android:exported="false" android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay" />
+        <receiver android:name=".MediaNowWidgetReceiver" android:exported="false" android:label="@string/widget_media_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.CONFIGURATION_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/media_widget_info" />
+        </receiver>
+        <activity android:name=".NotionTasksActivity" android:exported="false" android:excludeFromRecents="true"/>
+        <activity android:name=".NotionTaskOpenActivity" android:exported="false" android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay"/>
+        <service android:name=".NotionTasksRowsService" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false"/>
+        <receiver android:name=".NotionTasksWidgetReceiver" android:exported="false" android:label="@string/widget_notion_tasks_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/notion_tasks_widget_info"/>
+        </receiver>
+        <activity android:name=".WeightActivity" android:exported="false" android:excludeFromRecents="true"/>
+        <receiver android:name=".WeightWidgetReceiver" android:exported="false" android:label="@string/widget_weight_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/weight_widget_info"/>
+        </receiver>
+        <activity android:name=".EpicGamesOpenActivity" android:exported="false" android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay" />
+        <service android:name=".EpicGamesRowsService" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false" />
+        <receiver android:name=".EpicGamesWidgetReceiver" android:exported="false" android:label="@string/widget_epic_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/epic_games_widget_info" />
+        </receiver>
+        <activity android:name=".ReveilWidgetSettingsActivity" android:exported="false" />
+        <activity android:name=".ReveilArticleActivity" android:exported="false" android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay" />
+        <service android:name=".ReveilRowsService" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false" />
+        <receiver android:name=".ReveilWidgetReceiver" android:exported="false" android:label="@string/widget_reveil_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.CONFIGURATION_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/reveil_widget_info" />
+        </receiver>
         <receiver android:name=".DeckWidgetReceiver" android:exported="true" android:label="@string/widget_music_name">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/deck_widget_info" />

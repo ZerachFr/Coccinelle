@@ -1,0 +1,14 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:layout_width="match_parent" android:layout_height="54dp" android:background="@drawable/epic_card_base"
+ android:clipToOutline="true">
+ <ImageView android:id="@+id/epic_art" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:importantForAccessibility="no" android:visibility="gone"/>
+ <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/epic_card_shade" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+ <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="7dp" android:paddingEnd="5dp">
+  <LinearLayout android:id="@+id/epic_open" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center_vertical" android:orientation="vertical" android:paddingEnd="3dp">
+   <TextView android:id="@+id/epic_platform" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="PC" android:textSize="9sp" android:textStyle="bold" android:textColor="#8FE7EE" android:includeFontPadding="false"/>
+   <TextView android:id="@+id/epic_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Titre du jeu" android:textSize="14sp" android:textStyle="bold" android:textColor="#F9FAFB" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"/>
+   <TextView android:id="@+id/epic_detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="30 déc · 17:00" android:textSize="10sp" android:textColor="#DEE2E8" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"/>
+  </LinearLayout>
+  <TextView android:id="@+id/epic_owned" android:layout_width="69dp" android:layout_height="40dp" android:gravity="center" android:background="@drawable/epic_acquired_chip" android:text="+ Acquis" android:textSize="11sp" android:textStyle="bold" android:textColor="#F9FAFB" android:contentDescription="Marquer déjà acquis"/>
+ </LinearLayout>
+</FrameLayout>

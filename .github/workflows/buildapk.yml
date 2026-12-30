@@ -3,18 +3,21 @@ name: Build Coccinelle APK
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - 'android/**'
       - 'settings.gradle.kts'
       - 'build.gradle.kts'
       - 'gradle.properties'
       - '.github/workflows/buildapk.yml'
+      - 'scripts/verify-installable-apk.sh'
 
 permissions:
   contents: read
 
 jobs:
   build:
+    environment: coccinelle-signing
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -39,15 +42,23 @@ jobs:
         with:
           gradle-version: '8.13'
 
-      - name: Prepare permanent signing key
+      - name: Check signing configuration without printing secrets
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_SIGNING_CERT_SHA256: ${{ vars.ANDROID_SIGNING_CERT_SHA256 }}
         run: |
-          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "::error::Missing GitHub Actions secret ANDROID_KEYSTORE_BASE64"
-            exit 1
-          fi
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/coccinelle-release.jks"
+          set -euo pipefail
+          for variable in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD ANDROID_SIGNING_CERT_SHA256; do
+            if [ -z "${!variable}" ]; then
+              echo "::error::Missing signing configuration: $variable"
+              exit 1
+            fi
+          done
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/coccinelle-release.jks"
           test -s "$RUNNER_TEMP/coccinelle-release.jks"
           chmod 600 "$RUNNER_TEMP/coccinelle-release.jks"
 
@@ -60,10 +71,20 @@ jobs:
         run: |
           gradle --no-daemon :app:assembleRelease -PVERSION_CODE=${{ github.run_number }}
 
-      - name: Publish APK artifact
+      - name: Verify package, version and pinned signing certificate before upload
+        env:
+          EXPECTED_CERT: ${{ vars.ANDROID_SIGNING_CERT_SHA256 }}
+        run: |
+          bash scripts/verify-installable-apk.sh android/app/build/outputs/apk/release/app-release.apk "${{ github.run_number }}" "$EXPECTED_CERT"
+
+      - name: Upload installable APK artifact (no GitHub Release)
         uses: actions/upload-artifact@v4
         with:
-          name: Coccinelle-Android-release-${{ github.run_number }}
+          name: Coccinelle-installable-${{ github.run_number }}
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Remove temporary signing key from runner
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP/coccinelle-release.jks"

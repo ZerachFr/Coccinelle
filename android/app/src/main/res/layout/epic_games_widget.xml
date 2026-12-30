@@ -1,0 +1,16 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+ android:padding="4dp" android:background="@drawable/media_background">
+ <LinearLayout android:layout_width="match_parent" android:layout_height="30dp" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="5dp" android:paddingEnd="3dp">
+  <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+   android:text="EPIC · Jeux offerts" android:textStyle="bold" android:textSize="13sp" android:textColor="@color/media_text" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"/>
+  <TextView android:id="@+id/epic_pc" android:layout_width="34dp" android:layout_height="28dp" android:gravity="center" android:text="PC ↗" android:textSize="10sp" android:textColor="@color/media_text" android:contentDescription="Ouvrir les jeux gratuits PC sur Epic"/>
+  <TextView android:id="@+id/epic_mobile" android:layout_width="54dp" android:layout_height="28dp" android:gravity="center" android:text="Mobile ↗" android:textSize="10sp" android:textColor="@color/media_text" android:contentDescription="Ouvrir Epic Games Store sur Android"/>
+  <ImageButton android:id="@+id/epic_refresh" android:layout_width="30dp" android:layout_height="30dp" android:background="@drawable/media_chip_selected" android:src="@drawable/reveil_icon_refresh" android:scaleType="centerInside" android:padding="5dp" android:contentDescription="Actualiser les jeux offerts"/>
+ </LinearLayout>
+ <TextView android:id="@+id/epic_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="5dp" android:paddingEnd="5dp" android:text="En attente des offres" android:textSize="10sp" android:textColor="@color/media_muted" android:maxLines="2" android:ellipsize="end"/>
+ <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+  <ListView android:id="@+id/epic_list" android:layout_width="match_parent" android:layout_height="match_parent" android:divider="@android:color/transparent" android:dividerHeight="3dp" android:paddingTop="3dp" android:paddingBottom="2dp" android:scrollbars="vertical" android:clipToPadding="false" android:contentDescription="Jeux offerts Epic PC et Android"/>
+  <TextView android:id="@+id/epic_empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:padding="5dp" android:text="En attente des offres d’Epic." android:textSize="12sp" android:textColor="@color/media_text"/>
+ </FrameLayout>
+</LinearLayout>

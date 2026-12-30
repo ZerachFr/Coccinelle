@@ -1,0 +1,36 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="156dp" android:height="156dp" android:viewportWidth="256" android:viewportHeight="256">
+    <path android:fillColor="@color/media_surface" android:pathData="M128,1 A127,127 0,1 1,128,255 A127,127 0,1 1,128,1 Z" />
+    <path android:pathData="M69.404,18.718 A124,124 0,0 1,186.596,18.718 L148.320,90.104 A43,43 0,0 0,107.680,90.104 Z">
+        <aapt:attr name="android:fillColor"><gradient android:type="radial" android:centerX="128" android:centerY="128" android:gradientRadius="124"
+            android:startColor="@color/media_panel" android:centerColor="@color/media_selected" android:endColor="@color/media_selected"/></aapt:attr>
+    </path>
+    <path android:pathData="M78.399,17.633 A121,121 0,0 1,177.601,17.633" android:strokeColor="@color/media_accent" android:strokeAlpha="0.28" android:strokeWidth="1.6" android:strokeLineCap="round"/>
+    <path android:pathData="M193.343,22.613 A124,124 0,0 1,251.939,124.105 L170.979,126.649 A43,43 0,0 0,150.659,91.455 Z">
+        <aapt:attr name="android:fillColor"><gradient android:type="radial" android:centerX="128" android:centerY="128" android:gradientRadius="124"
+            android:startColor="@color/media_panel" android:centerColor="@color/media_selected" android:endColor="@color/media_selected"/></aapt:attr>
+    </path>
+    <path android:pathData="M198.780,29.861 A121,121 0,0 1,248.381,115.772" android:strokeColor="@color/media_accent" android:strokeAlpha="0.28" android:strokeWidth="1.6" android:strokeLineCap="round"/>
+    <path android:pathData="M251.939,131.895 A124,124 0,0 1,193.343,233.387 L150.659,164.545 A43,43 0,0 0,170.979,129.351 Z">
+        <aapt:attr name="android:fillColor"><gradient android:type="radial" android:centerX="128" android:centerY="128" android:gradientRadius="124"
+            android:startColor="@color/media_panel" android:centerColor="@color/media_selected" android:endColor="@color/media_selected"/></aapt:attr>
+    </path>
+    <path android:pathData="M248.381,140.228 A121,121 0,0 1,198.780,226.139" android:strokeColor="@color/media_accent" android:strokeAlpha="0.28" android:strokeWidth="1.6" android:strokeLineCap="round"/>
+    <path android:pathData="M186.596,237.282 A124,124 0,0 1,69.404,237.282 L107.680,165.896 A43,43 0,0 0,148.320,165.896 Z">
+        <aapt:attr name="android:fillColor"><gradient android:type="radial" android:centerX="128" android:centerY="128" android:gradientRadius="124"
+            android:startColor="@color/media_panel" android:centerColor="@color/media_selected" android:endColor="@color/media_selected"/></aapt:attr>
+    </path>
+    <path android:pathData="M177.601,238.367 A121,121 0,0 1,78.399,238.367" android:strokeColor="@color/media_accent" android:strokeAlpha="0.28" android:strokeWidth="1.6" android:strokeLineCap="round"/>
+    <path android:pathData="M62.657,233.387 A124,124 0,0 1,4.061,131.895 L85.021,129.351 A43,43 0,0 0,105.341,164.545 Z">
+        <aapt:attr name="android:fillColor"><gradient android:type="radial" android:centerX="128" android:centerY="128" android:gradientRadius="124"
+            android:startColor="@color/media_panel" android:centerColor="@color/media_selected" android:endColor="@color/media_selected"/></aapt:attr>
+    </path>
+    <path android:pathData="M57.220,226.139 A121,121 0,0 1,7.619,140.228" android:strokeColor="@color/media_accent" android:strokeAlpha="0.28" android:strokeWidth="1.6" android:strokeLineCap="round"/>
+    <path android:pathData="M4.061,124.105 A124,124 0,0 1,62.657,22.613 L105.341,91.455 A43,43 0,0 0,85.021,126.649 Z">
+        <aapt:attr name="android:fillColor"><gradient android:type="radial" android:centerX="128" android:centerY="128" android:gradientRadius="124"
+            android:startColor="@color/media_panel" android:centerColor="@color/media_selected" android:endColor="@color/media_selected"/></aapt:attr>
+    </path>
+    <path android:pathData="M7.619,115.772 A121,121 0,0 1,57.220,29.861" android:strokeColor="@color/media_accent" android:strokeAlpha="0.28" android:strokeWidth="1.6" android:strokeLineCap="round"/>
+    <path android:fillColor="@color/media_surface" android:strokeColor="@color/media_outline" android:strokeWidth="1.4"
+        android:pathData="M128,90 A38,38 0,1 1,128,166 A38,38 0,1 1,128,90 Z"/>
+</vector>
