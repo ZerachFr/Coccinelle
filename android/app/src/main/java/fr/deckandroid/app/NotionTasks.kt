@@ -17,9 +17,9 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 internal data class TaskConnection(val token:String,val view:String,val source:String,val revision:String=UUID.randomUUID().toString())
-internal data class NotionTask(val id:String,val title:String,val status:String,val date:String){
+internal data class NotionTask(val id:String,val title:String,val status:String,val date:String,val emoji:String="",val iconImage:String="",val iconUrl:String=""){
     val url get() = "https://www.notion.so/"+id.replace("-","")
-    fun json()=JSONObject().put("id",id).put("title",title).put("status",status).put("date",date)
+    fun json()=JSONObject().put("id",id).put("title",title).put("status",status).put("date",date).put("emoji",emoji).put("iconImage",iconImage)
 }
 internal data class TaskSnapshot(val rows:List<NotionTask> = emptyList(),val count:Int=0,val checked:Long=0,val error:String="",val limited:Boolean=false,val direct:Boolean=false)
 internal object TaskFormat {
@@ -60,7 +60,7 @@ internal object TaskFormat {
         val date=properties.optJSONObject("Echéance")?.optJSONObject("date")?.optString("start").orEmpty().ifEmpty {
             properties.optJSONObject("Date")?.optJSONObject("date")?.optString("start").orEmpty()
         }
-        return NotionTask(pageId,title.ifBlank{"Sans titre"}.take(250),status.take(80),date.take(10))
+        return NotionTask(pageId,title.ifBlank{"Sans titre"}.take(250),status.take(80),date.take(10),TaskIcons.emoji(page.optJSONObject("icon")),iconUrl=TaskIcons.url(page.optJSONObject("icon")))
     }
 }
 internal object TaskInput{
@@ -109,7 +109,7 @@ internal object TaskVault {
         val x=read(c).optJSONObject("snapshot")?:return TaskSnapshot()
         val a=x.optJSONArray("rows")?:JSONArray()
         val rows=(0 until a.length()).mapNotNull{a.optJSONObject(it)?.let{t->
-            TaskFormat.id(t.optString("id"))?.let{id->NotionTask(id,t.optString("title"),t.optString("status"),t.optString("date"))}
+            TaskFormat.id(t.optString("id"))?.let{id->NotionTask(id,t.optString("title"),t.optString("status"),t.optString("date"),t.optString("emoji"),t.optString("iconImage"))}
         }}
         return TaskSnapshot(rows,x.optInt("count"),x.optLong("checked"),x.optString("error"),x.optBoolean("limited"),x.optBoolean("direct"))
     }
@@ -248,7 +248,7 @@ internal class TaskApi(private val connection:TaskConnection) {
             tasks.add(task)
         }
         val count=result.optInt("total_count",tasks.size)
-        return TaskSnapshot(tasks,count,System.currentTimeMillis(),limited=result.optBoolean("has_more")||result.optJSONObject("request_status")?.optString("type")=="incomplete")
+        return TaskSnapshot(TaskIcons.enrich(tasks,stop),count,System.currentTimeMillis(),limited=result.optBoolean("has_more")||result.optJSONObject("request_status")?.optString("type")=="incomplete")
     }
     private fun activeStatuses():List<String>{
         val propsSchema=schema?:throw TaskApiException(0,"Schéma manquant")
@@ -287,7 +287,7 @@ internal class TaskApi(private val connection:TaskConnection) {
             }
         }
         val ordered=TaskRules.ordered(tasks.values)
-        return TaskSnapshot(ordered.take(100),ordered.size,System.currentTimeMillis(),limited=limited||ordered.size>100,direct=true)
+        return TaskSnapshot(TaskIcons.enrich(ordered.take(100),stop),ordered.size,System.currentTimeMillis(),limited=limited||ordered.size>100,direct=true)
     }
     fun active(cursor:String?=null):Pair<List<NotionTask>,String?>{
         validateSource()
@@ -300,7 +300,7 @@ internal class TaskApi(private val connection:TaskConnection) {
         val entries=rows(result,"Résultats des tâches en cours")
         val tasks=(0 until entries.length()).mapNotNull{TaskFormat.task(entries.getJSONObject(it),connection.source,database,true)}
         val next=if(result.optBoolean("has_more"))TaskFormat.id(result.optString("next_cursor")) else null
-        return tasks to next
+        return TaskIcons.enrich(tasks) to next
     }
     data class WriteOutcome(val task:NotionTask,val existed:Boolean)
     // Build the default-template request without duplicating any of the template content or defaults.
@@ -329,7 +329,7 @@ internal class TaskApi(private val connection:TaskConnection) {
         }
         val created=call("pages","Création avec modèle par défaut",body)
         val pageId=TaskFormat.id(created.optString("id"))?:throw TaskApiException(0,"Création non confirmée")
-        return WriteOutcome(NotionTask(pageId,clean,"",date.orEmpty()),false)
+        return WriteOutcome(NotionTask(pageId,clean,"",date.orEmpty(),TaskIcons.emoji(created.optJSONObject("icon"))),false)
     }
     fun search(query:String,cursor:String?=null):Pair<List<NotionTask>,String?>{
         validateSource()
@@ -339,6 +339,6 @@ internal class TaskApi(private val connection:TaskConnection) {
         val entries=rows(result,"Résultats de recherche")
         val tasks=(0 until entries.length()).mapNotNull{TaskFormat.task(entries.getJSONObject(it),connection.source,database,true)}
         val next=if(result.optBoolean("has_more"))TaskFormat.id(result.optString("next_cursor")) else null
-        return tasks to next
+        return TaskIcons.enrich(tasks) to next
     }
 }

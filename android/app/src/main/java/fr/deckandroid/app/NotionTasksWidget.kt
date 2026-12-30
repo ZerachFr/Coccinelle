@@ -91,11 +91,16 @@ internal object NotionTasksWidget {
         v.setOnClickPendingIntent(R.id.notion_tasks_header,open)
         v.removeAllViews(R.id.notion_tasks_flipper)
         if(rows.size>1){
-            v.setViewVisibility(R.id.notion_tasks_static,android.view.View.GONE)
+            v.setViewVisibility(R.id.notion_tasks_static_card,android.view.View.GONE)
             v.setViewVisibility(R.id.notion_tasks_flipper,android.view.View.VISIBLE)
             rows.forEach{task->
                 val slide=RemoteViews(c.packageName,R.layout.notion_tasks_slide)
                 slide.setTextViewText(R.id.notion_task_slide_title,task.title)
+                slide.setTextViewText(R.id.notion_task_slide_header,count)
+                TaskIcons.bitmap(task)?.let{slide.setImageViewBitmap(R.id.notion_task_slide_icon,it)}
+                slide.setOnClickPendingIntent(R.id.notion_task_slide_icon,open)
+                slide.setOnClickPendingIntent(R.id.notion_task_slide_card,open)
+                slide.setOnClickPendingIntent(R.id.notion_task_slide_header,open)
                 slide.setOnClickPendingIntent(R.id.notion_task_slide_title,open)
                 slide.setContentDescription(R.id.notion_task_slide_title,task.title+". Voir toutes les tâches.")
                 v.addView(R.id.notion_tasks_flipper,slide)
@@ -103,7 +108,9 @@ internal object NotionTasksWidget {
             v.setDisplayedChild(R.id.notion_tasks_flipper,0)
         }else{
             v.setViewVisibility(R.id.notion_tasks_flipper,android.view.View.GONE)
-            v.setViewVisibility(R.id.notion_tasks_static,android.view.View.VISIBLE)
+            v.setViewVisibility(R.id.notion_tasks_static_card,android.view.View.VISIBLE)
+            v.setOnClickPendingIntent(R.id.notion_tasks_static_card,open)
+            TaskIcons.bitmap(rows.firstOrNull())?.let{v.setImageViewBitmap(R.id.notion_tasks_icon,it)}
             v.setTextViewText(R.id.notion_tasks_static,rows.firstOrNull()?.title?:when{
                 !connected->"Connecter Notion"
                 s.error.isNotEmpty()->"Actualisation impossible"
