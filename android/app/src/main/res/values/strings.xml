@@ -12,4 +12,6 @@
     <string name="widget_drive_wheel_description">Six secteurs d’applications de mobilité, à ouvrir uniquement à l’arrêt.</string>
     <string name="widget_epic_name">Coccinelle – Jeux Epic offerts</string>
     <string name="widget_epic_description">Jeux offerts temporairement sur PC et Android ; liens directs et états consulté ou acquis déclarés localement.</string>
+    <string name="widget_notion_tasks_name">Coccinelle – Tâches Notion</string>
+    <string name="widget_notion_tasks_description">Tâches de ta vue Notion, défilantes, recherche et accès aux fiches en lecture seule.</string>
 </resources>
