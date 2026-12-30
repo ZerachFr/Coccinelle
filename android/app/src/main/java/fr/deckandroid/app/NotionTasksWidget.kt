@@ -67,7 +67,7 @@ internal object NotionTasksWidget {
         !connected->"Tâches · Notion"
         s.checked==0L->"Tâches · en attente"
         s.error.isNotEmpty()||now-s.checked>60*60*1000->"Tâches · "+s.count+" · à actualiser"
-        else->"Tâches · "+s.count+(if(s.limited)" (100 max.)" else "")
+        else->"Tâches · "+(if(s.limited) "≥" else "")+s.count+(if(s.direct)" · ToDo" else "")
     }
     fun views(c:Context,id:Int,s:TaskSnapshot=TaskVault.snapshot(c),connected:Boolean=TaskVault.connection(c)!=null):RemoteViews{
         val v=RemoteViews(c.packageName,R.layout.notion_tasks_widget)

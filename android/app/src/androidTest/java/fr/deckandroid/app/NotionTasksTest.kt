@@ -26,6 +26,23 @@ class NotionTasksTest{
         assertEquals("https://www.notion.so/"+task.replace("-",""),row.url)
         assertNull(TaskFormat.task(page,task))
     }
+    @Test fun directRulesAndDiagnostic(){
+        val filters=TaskRules.filters(java.time.LocalDate.parse("2026-12-30"),listOf("Actif","Prévu"))
+        assertEquals(6,filters.size)
+        assertTrue(filters[0].toString().contains("2026-12-30"))
+        assertTrue(filters[1].toString().contains("ASAP"))
+        assertTrue(filters[2].toString().contains("2027-01-06"))
+        assertTrue(filters[4].toString().contains("2027-03-30"))
+        assertTrue(filters[5].toString().contains("2027-12-30"))
+        assertTrue(TaskApi.message(TaskApiException(400,"Requête de la vue","validation_error")).contains("HTTP 400"))
+        assertTrue(NotionTasksWidget.header(TaskSnapshot(checked=1,count=4,direct=true),true,now=1).contains("ToDo"))
+    }
+    @Test fun verifiedDatabaseParentIsAcceptedOnlyAfterScopedQuery(){
+        val page=JSONObject("""{"object":"page","id":"$task","parent":{"type":"database_id","database_id":"$source"},"properties":{"Nom":{"type":"title","title":[{"plain_text":"Une tâche"}]}}}""")
+        assertNull(TaskFormat.task(page,source,source))
+        assertNotNull(TaskFormat.task(page,source,source,true))
+        assertNull(TaskFormat.task(page,source,task,true))
+    }
     @Test fun headerNeverCallsOldSnapshotFresh(){
         assertTrue(NotionTasksWidget.header(TaskSnapshot(checked=1,count=4),true,now=4000000).contains("actualiser"))
         assertTrue(NotionTasksWidget.header(TaskSnapshot(),false).contains("Notion"))

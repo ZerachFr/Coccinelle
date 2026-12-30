@@ -76,8 +76,8 @@ class NotionTasksActivity:Activity(){
         root.addView(button("Paramètres de connexion"){settings()})
         root.addView(results)
         val snapshot=TaskVault.snapshot(this)
-        root.addView(label("Vue du jour · "+snapshot.count+" tâches"+if(snapshot.error.isNotBlank())" · "+snapshot.error else ""))
-        if(snapshot.limited)root.addView(label("Les 100 premières tâches sont affichées."))
+        root.addView(label((if(snapshot.direct)"Règles ToDo directes" else "Vue du jour")+" · "+snapshot.count+" tâches"+if(snapshot.error.isNotBlank())" · "+snapshot.error else ""))
+        if(snapshot.limited)root.addView(label("Résultats limités : jusqu’à 100 tâches affichées."))
         snapshot.rows.forEach{t->root.addView(button(t.title){NotionTasksWidget.open(this,t)})}
     }
     private fun settings(){
@@ -85,14 +85,15 @@ class NotionTasksActivity:Activity(){
         val existing=TaskVault.connection(this)
         root.addView(label("Crée une connexion interne Notion en lecture seule et autorise uniquement la base de tâches et sa vue. Connexion directe à Notion, sans serveur intermédiaire. Jeton et cache chiffrés sur ce téléphone."))
         val token=input("Jeton interne Notion",true);root.addView(token)
-        val view=input("Identifiant ou lien de la vue ToDo").apply{setText(existing?.view.orEmpty())};root.addView(view)
+        root.addView(label("Pour utiliser les règles ToDo directement sur la base, laisse le champ Vue vide. Une vue renseignée utilise ses filtres Notion ; les règles directes restent celles définies le 30 décembre 2026."))
+        val view=input("Vue (facultative : laisser vide pour ToDo)").apply{setText(existing?.view.orEmpty())};root.addView(view)
         val source=input("Identifiant de la source de données").apply{setText(existing?.source.orEmpty())};root.addView(source)
         val info=label("");root.addView(info)
         val save=button("Vérifier et connecter"){
             if(busy)return@button
             val secret=token.text.toString().trim().ifBlank{existing?.token.orEmpty()}
-            val v=TaskFormat.id(view.text.toString());val s=TaskFormat.id(source.text.toString())
-            if(secret.length !in 10..512||secret.any{it.isWhitespace()}||v==null||s==null){info.text="Jeton et identifiants de vue/source requis.";return@button}
+            val rawView=view.text.toString().trim();val v=if(rawView.isEmpty()) "" else TaskFormat.id(rawView);val s=TaskFormat.id(source.text.toString())
+            if(secret.length !in 10..512||secret.any{it.isWhitespace()}||v==null||s==null){info.text="Jeton et identifiant de source requis ; vue facultative.";return@button}
             val config=TaskConnection(secret,v,s);val g=generation
             busy=true;info.text="Vérification de la vue et de la base…"
             worker.execute{
